@@ -49,7 +49,7 @@ export const SHADER_PRESETS: Record<ShaderPresetId, ShaderPresetDefinition> = {
     id: "artcnn-smart",
     label: "ArtCNN Smart",
     description:
-      "Cleans up compression, sharpens drawn lines, leaves soft backgrounds as they are.",
+      "Repairs compression and blur, sharpens drawn lines, leaves soft backgrounds as they are.",
     enabled: true,
   },
   artcnn: {

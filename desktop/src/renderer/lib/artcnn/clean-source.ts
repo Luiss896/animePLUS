@@ -144,7 +144,11 @@ fn main(@builtin(global_invocation_id) global: vec3u) {
     }
   }
   let own = textureLoad(steady, pixel, 0);
-  textureStore(target_, pixel, vec4f(own.rgb, select(own.a, sum / weights, weights > 1e-4)));
+  let smoothed = select(own.a, sum / weights, weights > 1e-4);
+  // Compression leaves faint dots. A strong one away from lines was drawn: a
+  // freckle, a spark, the shine in an eye.
+  let drawn = (1.0 - line) * smoothstep(0.025, 0.06, abs(own.a - smoothed));
+  textureStore(target_, pixel, vec4f(own.rgb, mix(smoothed, own.a, drawn)));
 }
 `;
 

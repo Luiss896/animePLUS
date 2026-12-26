@@ -76,29 +76,57 @@ function isArtCnnPreset(preset: ShaderPresetId): preset is ArtCnnPresetId {
 
 /** Loaded on demand for the same reason as `anime4k-webgpu`: the weights are large. */
 async function loadArtCnn(preset: ArtCnnPresetId): Promise<PassBuilder> {
+  if (preset === "artcnn-smart") return loadSmart();
   const [{ createArtCnnPass }, weights] = await Promise.all([
     import("./artcnn/artcnn-pass"),
     preset === "artcnn" ? import("./artcnn/weights-neutral") : import("./artcnn/weights-sharp"),
   ]);
-  if (preset !== "artcnn-smart") {
-    return (device, inputTexture) => createArtCnnPass(device, inputTexture, weights.default);
-  }
+  return (device, inputTexture) => createArtCnnPass(device, inputTexture, weights.default);
+}
 
-  const [{ createCleanSourcePass }, { createAdaptiveSharpenPass }] = await Promise.all([
+/**
+ * The networks already give crisp lines, so the final sharpening only needs a
+ * part of the strength the user picked.
+ */
+const SHARPEN_SHARE = 0.35;
+
+/** Clean -> deblur what is in focus -> enlarge -> finish the outlines. */
+async function loadSmart(): Promise<PassBuilder> {
+  const [
+    { createCleanSourcePass },
+    { createCompactPass },
+    { createFocusBlendPass },
+    { createAdaptiveSharpenPass },
+    deblurWeights,
+    upscaleWeights,
+  ] = await Promise.all([
     import("./artcnn/clean-source"),
+    import("./artcnn/compact-pass"),
+    import("./artcnn/focus-blend"),
     import("./artcnn/adaptive-sharpen"),
+    import("./artcnn/weights-hurrdeblur"),
+    import("./artcnn/weights-animejanai"),
   ]);
   return async (device, inputTexture) => {
     const clean = await createCleanSourcePass(device, inputTexture);
-    const upscale = await createArtCnnPass(device, clean.getOutputTexture(), weights.default);
+    const cleaned = clean.getOutputTexture();
+    const deblur = await createCompactPass(device, cleaned, deblurWeights.default, 1);
+    const focus = await createFocusBlendPass(device, cleaned, deblur.getOutputTexture());
+    const upscale = await createCompactPass(
+      device,
+      focus.getOutputTexture(),
+      upscaleWeights.default,
+      2
+    );
     const sharpen = await createAdaptiveSharpenPass(device, upscale.getOutputTexture());
+    const steps = [clean, deblur, focus, upscale, sharpen];
     return {
-      ...sharpen,
-      pass: (encoder) => {
-        clean.pass(encoder);
-        upscale.pass(encoder);
-        sharpen.pass(encoder);
+      getOutputTexture: sharpen.getOutputTexture,
+      setStrength: (strength) => {
+        focus.setStrength(strength);
+        sharpen.setStrength(strength * SHARPEN_SHARE);
       },
+      pass: (encoder) => steps.forEach((step) => step.pass(encoder)),
     };
   };
 }

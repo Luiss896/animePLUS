@@ -88,7 +88,7 @@ fn main(@builtin(global_invocation_id) global: vec3u) {
 }
 `;
 
-/** How much brighter or darker each point has to become. */
+/** How much brighter or darker each point has to become, how active, local contrast. */
 const CORRECTION_SHADER = /* wgsl */ `
 ${COMMON}
 @group(0) @binding(0) var gathered: texture_2d<f32>;
@@ -134,13 +134,13 @@ fn main(@builtin(global_invocation_id) global: vec3u) {
   // draws halos, and stopping abruptly draws staircases.
   let room = max(select(y - found.x, found.y - y, wanted > 0.0), 1e-5);
   let correction = sign(wanted) * room * (1.0 - exp(-abs(wanted) / room));
-  textureStore(target_, pixel, vec4f(correction, focus * presence, 0.0, 0.0));
+  textureStore(target_, pixel, vec4f(correction, focus * presence, contrast, 0.0));
 }
 `;
 
 /**
  * Finds the outlines of the drawing. Output: direction in rg, how much of an
- * outline it is in b, how much darker than its sides in a.
+ * outline it is in b, how much ink to add in a.
  *
  * An outline is a dark stroke with an even colour on at least one side. Painted
  * backgrounds have texture on both, and are left alone.
@@ -197,8 +197,13 @@ fn main(@builtin(global_invocation_id) global: vec3u) {
   let depth = max(min(sideA.r, sideB.r) - here, 0.0);
   let even = 1.0 - smoothstep(0.08, 0.22, min(sideA.a, sideB.a) / max(depth, 1e-4));
   let outline = active_ * even * smoothstep(0.03, 0.10, depth / (0.25 + here));
+  // A stroke that is already bold needs no more ink: it would lose its colour,
+  // turning brown or dark red into black. Where strokes cross there is no single
+  // direction, and ink would fill the corners into a blot.
+  let bold = smoothstep(0.45, 0.75, depth / (here + depth + 1e-4));
+  let ink = outline * depth * (1.0 - bold) * straight;
   // The length of the direction says how much to trust it.
-  textureStore(target_, pixel, vec4f(along * (0.01 + 0.99 * straight), outline, outline * depth));
+  textureStore(target_, pixel, vec4f(along * (0.01 + 0.99 * straight), outline, ink));
 }
 `;
 
@@ -223,7 +228,8 @@ fn main(@builtin(global_invocation_id) global: vec3u) {
   if (any(pixel >= size)) {
     return;
   }
-  let active_ = textureLoad(corrections, pixel, 0).g;
+  let wanted = textureLoad(corrections, pixel, 0);
+  let active_ = wanted.g;
   if (active_ == 0.0) {
     textureStore(target_, pixel, vec4f(textureLoad(picture, pixel, 0).rgb, 1.0));
     return;
@@ -242,16 +248,16 @@ fn main(@builtin(global_invocation_id) global: vec3u) {
   let steepness = length(slope);
   let brighter = slope / max(steepness, 1e-4) * texel;
   // Averaged along the line, or the edge would be notched where this varies.
-  var stroke = vec2f(0.0);
+  var stroke = 0.0;
   for (var i = -2; i <= 2; i++) {
     let position = middle + along * f32(i) * 1.5;
     stroke += max(
-      textureSampleLevel(outlines, linearSampler, position - brighter * 1.5, 0.0).ba,
-      textureSampleLevel(outlines, linearSampler, position - brighter * 3.0, 0.0).ba
+      textureSampleLevel(outlines, linearSampler, position - brighter * 1.5, 0.0).b,
+      textureSampleLevel(outlines, linearSampler, position - brighter * 3.0, 0.0).b
     ) / 5.0;
   }
-  let sloping = smoothstep(0.03, 0.12, steepness / max(stroke.y, 1e-3));
-  let center = middle + brighter * THINNING * min(amount, 1.0) * stroke.x * sloping;
+  let sloping = smoothstep(0.03, 0.12, steepness / max(wanted.b, 1e-3));
+  let center = middle + brighter * THINNING * min(amount, 1.0) * stroke * sloping;
 
   // Everything is averaged along the line, to keep its edge smooth and its
   // darkness even.
