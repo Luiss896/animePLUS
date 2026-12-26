@@ -2,7 +2,8 @@ import React, { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { DisabledStreamProviderDialog } from "@/renderer/components/disabled-stream-provider-dialog";
-import { isHistoryProviderDisabled, type StreamProviderName } from "@/shared/stream-providers";
+import { isCompleted } from "@/renderer/hooks/use-watched-episodes";
+import { type StreamProviderName, isHistoryProviderDisabled } from "@/shared/stream-providers";
 import type { HistoryEntry } from "@/shared/types";
 
 export function useResumeHistoryEntry() {
@@ -20,7 +21,10 @@ export function useResumeHistoryEntry() {
         state: {
           episode: entry.episode,
           providerOverride: entry.provider,
-          ...(entry.currentDurationMs > 0 ? { resumeFromMs: entry.currentDurationMs } : {}),
+          // A finished episode starts over instead of opening on its last second.
+          ...(entry.currentDurationMs > 0 && !isCompleted(entry)
+            ? { resumeFromMs: entry.currentDurationMs }
+            : {}),
         },
       });
     },

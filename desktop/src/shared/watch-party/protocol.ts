@@ -1,179 +1,263 @@
-import { isStreamProviderName, type StreamProviderName } from "@/shared/stream-providers";
+import { type StreamProviderName, isStreamProviderName } from "@/shared/stream-providers";
 
 /**
  * Wire protocol for a watch party.
  *
  * Shared by the main process (which relays LAN messages and validates them) and
- * the renderer (WebRTC transport and sync engine). Deliberately free of React,
- * Electron and Node imports so both sides can use it unchanged.
+ * the renderer. Free of React, Electron and Node imports so both sides, and the
+ * tests, can use it unchanged.
+ *
+ * ## State, not events
+ *
+ * The host sends one kind of playback message, `room`, with everything a guest
+ * needs: what is playing, where, and who is here. It is repeated every
+ * {@link ROOM_INTERVAL_MS} and sent at once when something changes. A lost message
+ * therefore corrects itself with the next one, and somebody who joins late needs no
+ * special case.
  *
  * ## Identity, not URLs
  *
  * A party never sends a stream URL. It sends *what* is playing (provider, id,
- * episode) and each peer resolves its own stream locally. Provider URLs are
- * short-lived, host-bound and sometimes region-locked, so a URL captured by the
- * host is not usable by the guest — and relaying video would need a media server
- * and TURN. Syncing the timeline instead costs nothing and keeps the two
- * independent, which is also why the app's existing cross-host repair still
- * applies on the guest side.
+ * episode) and each peer resolves its own stream. Provider URLs are short-lived and
+ * sometimes bound to the address that asked for them.
  */
-export const WATCH_PARTY_PROTOCOL_VERSION = 1;
+export const PARTY_PROTOCOL_VERSION = 2;
 
-/** Upper bound on a single frame, in bytes of JSON. */
-export const WATCH_PARTY_MAX_MESSAGE_BYTES = 16 * 1024;
+/** Upper bound on a single message, in characters of JSON. */
+export const PARTY_MAX_MESSAGE_CHARS = 16 * 1024;
 
-/** How often the host reports its position, in ms. */
-export const WATCH_PARTY_HEARTBEAT_MS = 2000;
+/** How often each side repeats its state when nothing changes. */
+export const ROOM_INTERVAL_MS = 2000;
+
+/** A peer that has been silent for this long is treated as gone. */
+export const PEER_TIMEOUT_MS = 12_000;
+
+/** People in a room, host included. */
+export const PARTY_MAX_PEOPLE = 8;
+
+const MAX_NAME_CHARS = 32;
+const MAX_ID_CHARS = 64;
 
 /** What a party is watching. */
 export interface PartyShow {
-  /**
-   * Provider that issued `providerId`.
-   *
-   * Carried because provider ids are only meaningful to the host that produced
-   * them; the guest uses this as a starting point and falls back to its own
-   * enabled providers when the id is not resolvable there.
-   */
+  /** Provider that issued `providerId`; the id means nothing to any other. */
   provider: StreamProviderName;
   providerId: string;
-  /** AniList media id when known, so the guest can match across providers. */
+  /** AniList media id when known, so a guest can match across providers. */
   anilistMediaId: number | null;
-  /** Display only — never used for lookup. */
   title: string;
   episodeIndex: number;
   mode: "sub" | "dub";
 }
 
+export const MEMBER_STATUSES = [
+  /** In the room, but the player for this episode is not open yet. */
+  "away",
+  /** Has not confirmed a shader yet. */
+  "choosing",
+  /** Stream or shader still loading. */
+  "loading",
+  "ready",
+  /** Was playing and ran out of data. */
+  "buffering",
+  /** The episode could not be loaded. */
+  "error",
+] as const;
+
+export type PartyMemberStatus = (typeof MEMBER_STATUSES)[number];
+
+export interface PartyMember {
+  id: string;
+  name: string;
+  isHost: boolean;
+  status: PartyMemberStatus;
+}
+
+export interface PartyRoomMessage {
+  t: "room";
+  v: number;
+  /** Grows with every message; an older one arriving late is ignored. */
+  seq: number;
+  show: PartyShow | null;
+  /** Grows when the episode changes, so reports about the previous one are ignored. */
+  showSeq: number;
+  /** False while everybody is still choosing a shader and loading. */
+  started: boolean;
+  playing: boolean;
+  /** Position in seconds at the moment `at`, on the host's clock. */
+  position: number;
+  at: number;
+  /** Playback speed the host chose. */
+  rate: number;
+  members: PartyMember[];
+}
+
+export type PartyRequestAction = "pause" | "play" | "seek";
+
 /** Host -> guest. */
 export type PartyHostMessage =
-  | { t: "hello"; v: number; hostName: string; show: PartyShow | null }
-  | { t: "show"; show: PartyShow }
-  | { t: "play"; at: number; sentAt: number }
-  | { t: "pause"; at: number; sentAt: number }
-  | { t: "seek"; at: number; sentAt: number }
-  | {
-      t: "heartbeat";
-      at: number;
-      playing: boolean;
-      buffering: boolean;
-      sentAt: number;
-      /**
-       * The host's most recent round-trip measurement, echoed so the guest can
-       * compensate for latency too.
-       *
-       * Only the host can measure it: it sends the heartbeat and receives the
-       * `pong` echo. The guest needs the same number to project a position
-       * forward, and re-using the host's value is sound because the two directions
-       * traverse the same path. Without it a guest would place itself
-       * systematically early by the one-way delay — negligible on a LAN, around
-       * 50-150 ms over the internet, which is visible as lip-sync drift.
-       */
-      rttMs?: number;
-    }
-  | { t: "bye"; reason: string };
+  | PartyRoomMessage
+  | { t: "pong"; sentAt: number; hostTime: number }
+  | { t: "answer"; id: string; accepted: boolean }
+  | { t: "refused"; reason: "full" | "version" }
+  | { t: "closed" };
 
 /** Guest -> host. */
 export type PartyGuestMessage =
-  /**
-   * The guest attached.
-   *
-   * `pin` is echoed back when the guest arrived through an invite code, so the host
-   * can confirm it invited this peer. It is a check against confusion — a stale or
-   * mismatched code — not a secret boundary: whoever holds the invite already holds
-   * the PIN inside it.
-   */
-  | { t: "ready"; v: number; name: string; pin?: string }
-  | { t: "state"; ready: boolean; buffering: boolean; position: number }
-  /**
-   * Reply to a `heartbeat`. `sentAt` **echoes** the heartbeat's own `sentAt`, not
-   * the moment this frame was written: that is what lets the host measure a real
-   * round trip as `Date.now() - sentAt` and correct for the time a position took
-   * to arrive. A fresh timestamp here would only measure the guest's clock.
-   */
-  | { t: "pong"; sentAt: number }
-  | { t: "requestSync" }
-  | { t: "bye"; reason: string };
+  /** Repeated as a heartbeat; the first one is what joins the room. */
+  | {
+      t: "member";
+      v: number;
+      name: string;
+      showSeq: number;
+      status: PartyMemberStatus;
+    }
+  | { t: "ping"; sentAt: number }
+  /** Asks the host to do something. `seconds` is only used by `seek`. */
+  | { t: "request"; id: string; action: PartyRequestAction; seconds: number }
+  | { t: "leave" };
 
 export type PartyMessage = PartyHostMessage | PartyGuestMessage;
 
-export type PartyMessageType = PartyMessage["t"];
-
-/** Message types the host is allowed to send. */
-const HOST_MESSAGE_TYPES = new Set<PartyMessageType>([
-  "hello",
-  "show",
-  "play",
-  "pause",
-  "seek",
-  "heartbeat",
-  "bye",
-]);
+type Raw = Record<string, unknown>;
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === "string" && value.trim().length > 0;
+function isPosition(value: unknown): value is number {
+  return isFiniteNumber(value) && value >= 0;
+}
+
+function isId(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= MAX_ID_CHARS;
+}
+
+function isStatus(value: unknown): value is PartyMemberStatus {
+  return (MEMBER_STATUSES as readonly unknown[]).includes(value);
+}
+
+function cleanName(value: unknown): string {
+  return typeof value === "string" ? value.trim().slice(0, MAX_NAME_CHARS) : "";
 }
 
 /**
- * Validate a `PartyShow` arriving from the network.
- *
- * Every field is checked because this is untrusted input: a malformed `provider`
- * would be handed to the provider layer, and a non-numeric `episodeIndex` would
- * reach the player as `NaN`.
+ * Every field is checked because it comes from the network: a malformed `provider`
+ * would be handed to the provider layer, and a bad `episodeIndex` would reach the
+ * player as `NaN`.
  */
-function parsePartyShow(value: unknown): PartyShow | null {
+function parseShow(value: unknown): PartyShow | null {
   if (!value || typeof value !== "object") return null;
-  const raw = value as Record<string, unknown>;
+  const raw = value as Raw;
   if (!isStreamProviderName(raw.provider)) return null;
-  if (!isNonEmptyString(raw.providerId)) return null;
+  if (typeof raw.providerId !== "string" || !raw.providerId.trim()) return null;
   if (raw.mode !== "sub" && raw.mode !== "dub") return null;
-  if (!isFiniteNumber(raw.episodeIndex) || raw.episodeIndex <= 0) return null;
-
-  const anilistMediaId =
-    isFiniteNumber(raw.anilistMediaId) && Number.isInteger(raw.anilistMediaId) && raw.anilistMediaId > 0
-      ? raw.anilistMediaId
-      : null;
-
+  if (!isPosition(raw.episodeIndex)) return null;
+  const mediaId = raw.anilistMediaId;
   return {
     provider: raw.provider,
     providerId: raw.providerId.trim(),
-    anilistMediaId,
-    // A missing title is not fatal; the guest can name the show from its own
-    // details lookup, so it degrades to an empty string rather than failing.
+    anilistMediaId:
+      isFiniteNumber(mediaId) && Number.isInteger(mediaId) && mediaId > 0 ? mediaId : null,
     title: typeof raw.title === "string" ? raw.title : "",
-    episodeIndex: Math.floor(raw.episodeIndex),
+    episodeIndex: raw.episodeIndex,
     mode: raw.mode,
   };
 }
 
-/** `at` positions must be finite and non-negative; `NaN` would poison the player. */
-function parsePosition(value: unknown): number | null {
-  if (!isFiniteNumber(value) || value < 0) return null;
-  return value;
+function parseMembers(value: unknown): PartyMember[] {
+  if (!Array.isArray(value)) return [];
+  const members: PartyMember[] = [];
+  for (const item of value.slice(0, PARTY_MAX_PEOPLE)) {
+    if (!item || typeof item !== "object") continue;
+    const raw = item as Raw;
+    if (!isId(raw.id) || !isStatus(raw.status)) continue;
+    members.push({
+      id: raw.id,
+      name: cleanName(raw.name),
+      isHost: raw.isHost === true,
+      status: raw.status,
+    });
+  }
+  return members;
+}
+
+function parseHostMessage(msg: Raw): PartyHostMessage | null {
+  switch (msg.t) {
+    case "room":
+      if (!isFiniteNumber(msg.v) || !isFiniteNumber(msg.seq) || !isFiniteNumber(msg.showSeq)) {
+        return null;
+      }
+      if (!isPosition(msg.position) || !isFiniteNumber(msg.at)) return null;
+      return {
+        t: "room",
+        v: msg.v,
+        seq: msg.seq,
+        show: parseShow(msg.show),
+        showSeq: msg.showSeq,
+        started: msg.started === true,
+        playing: msg.playing === true,
+        position: msg.position,
+        at: msg.at,
+        rate: isFiniteNumber(msg.rate) && msg.rate >= 0.1 && msg.rate <= 4 ? msg.rate : 1,
+        members: parseMembers(msg.members),
+      };
+    case "pong":
+      if (!isFiniteNumber(msg.sentAt) || !isFiniteNumber(msg.hostTime)) return null;
+      return { t: "pong", sentAt: msg.sentAt, hostTime: msg.hostTime };
+    case "answer":
+      return isId(msg.id) ? { t: "answer", id: msg.id, accepted: msg.accepted === true } : null;
+    case "refused":
+      return { t: "refused", reason: msg.reason === "version" ? "version" : "full" };
+    case "closed":
+      return { t: "closed" };
+    default:
+      return null;
+  }
+}
+
+function parseGuestMessage(msg: Raw): PartyGuestMessage | null {
+  switch (msg.t) {
+    case "member":
+      if (!isFiniteNumber(msg.showSeq) || !isStatus(msg.status)) return null;
+      return {
+        t: "member",
+        v: isFiniteNumber(msg.v) ? msg.v : 0,
+        name: cleanName(msg.name),
+        showSeq: msg.showSeq,
+        status: msg.status,
+      };
+    case "ping":
+      return isFiniteNumber(msg.sentAt) ? { t: "ping", sentAt: msg.sentAt } : null;
+    case "request":
+      if (!isId(msg.id)) return null;
+      if (msg.action !== "pause" && msg.action !== "play" && msg.action !== "seek") return null;
+      return {
+        t: "request",
+        id: msg.id,
+        action: msg.action,
+        seconds: isFiniteNumber(msg.seconds) ? msg.seconds : 0,
+      };
+    case "leave":
+      return { t: "leave" };
+    default:
+      return null;
+  }
 }
 
 /**
- * Parse and validate one wire frame.
+ * Parse one message, or return null for anything malformed.
  *
- * Returns `null` for anything that is not a well-formed message of the expected
- * direction. Callers must treat `null` as "drop it" rather than throwing: an
- * unknown or future message type from a newer peer must not break the session.
- *
- * @param raw        JSON string or already-parsed object.
- * @param expectFrom Which side sent it — enforces that a guest cannot issue host
- *                   commands. Without this check a malicious guest could send
- *                   `play`/`seek` straight into the sync engine.
+ * Null means "drop it": an unknown type from a newer peer must not end the session.
+ * `from` says which side sent it, so a guest can never issue the host's messages.
  */
-export function parsePartyMessage(
-  raw: unknown,
-  expectFrom: "host" | "guest"
-): PartyMessage | null {
-  let value: unknown = raw;
+export function parsePartyMessage(raw: unknown, from: "host"): PartyHostMessage | null;
+export function parsePartyMessage(raw: unknown, from: "guest"): PartyGuestMessage | null;
+export function parsePartyMessage(raw: unknown, from: "host" | "guest"): PartyMessage | null;
+export function parsePartyMessage(raw: unknown, from: "host" | "guest"): PartyMessage | null {
+  let value = raw;
   if (typeof raw === "string") {
-    if (raw.length > WATCH_PARTY_MAX_MESSAGE_BYTES) return null;
+    if (raw.length > PARTY_MAX_MESSAGE_CHARS) return null;
     try {
       value = JSON.parse(raw);
     } catch {
@@ -181,99 +265,16 @@ export function parsePartyMessage(
     }
   }
   if (!value || typeof value !== "object") return null;
-
-  const msg = value as Record<string, unknown>;
-  const t = msg.t;
-  if (typeof t !== "string") return null;
-
-  const fromHost = HOST_MESSAGE_TYPES.has(t as PartyMessageType);
-  const fromGuest = !fromHost;
-  if (expectFrom === "host" && !fromHost) return null;
-  if (expectFrom === "guest" && !fromGuest) return null;
-
-  switch (t) {
-    case "hello": {
-      const show = msg.show === null || msg.show === undefined ? null : parsePartyShow(msg.show);
-      return {
-        t: "hello",
-        v: isFiniteNumber(msg.v) ? msg.v : 0,
-        hostName: typeof msg.hostName === "string" ? msg.hostName : "",
-        show,
-      };
-    }
-    case "show": {
-      const show = parsePartyShow(msg.show);
-      return show ? { t: "show", show } : null;
-    }
-    case "play":
-    case "pause":
-    case "seek": {
-      const at = parsePosition(msg.at);
-      if (at === null) return null;
-      return {
-        t,
-        at,
-        sentAt: isFiniteNumber(msg.sentAt) ? msg.sentAt : Date.now(),
-      };
-    }
-    case "heartbeat": {
-      const at = parsePosition(msg.at);
-      if (at === null) return null;
-      const rttMs =
-        isFiniteNumber(msg.rttMs) && msg.rttMs >= 0 && msg.rttMs < 60_000 ? msg.rttMs : undefined;
-      return {
-        t: "heartbeat",
-        at,
-        playing: msg.playing === true,
-        buffering: msg.buffering === true,
-        sentAt: isFiniteNumber(msg.sentAt) ? msg.sentAt : Date.now(),
-        ...(rttMs === undefined ? {} : { rttMs }),
-      };
-    }
-    case "ready":
-      return {
-        t: "ready",
-        v: isFiniteNumber(msg.v) ? msg.v : 0,
-        name: typeof msg.name === "string" ? msg.name : "",
-        ...(isNonEmptyString(msg.pin) ? { pin: msg.pin.trim() } : {}),
-      };
-    case "state": {
-      const position = parsePosition(msg.position);
-      if (position === null) return null;
-      return {
-        t: "state",
-        ready: msg.ready === true,
-        buffering: msg.buffering === true,
-        position,
-      };
-    }
-    case "pong":
-      return { t: "pong", sentAt: isFiniteNumber(msg.sentAt) ? msg.sentAt : Date.now() };
-    case "requestSync":
-      return { t: "requestSync" };
-    case "bye":
-      return { t: "bye", reason: typeof msg.reason === "string" ? msg.reason : "" };
-    default:
-      return null;
-  }
+  return from === "host" ? parseHostMessage(value as Raw) : parseGuestMessage(value as Raw);
 }
 
-/**
- * The position the sender is at now, adjusted for the time the frame spent in
- * flight.
- *
- * Without this the guest is systematically behind by the one-way latency: it
- * seeks to where the host *was* when the frame was written. `rttMs` is the
- * measured round trip, so half of it approximates the one-way delay.
- */
-export function projectPartyPosition(
-  at: number,
-  playing: boolean,
-  sentAt: number,
-  now: number,
-  rttMs: number
-): number {
-  if (!playing) return at;
-  const elapsed = (now - sentAt + rttMs / 2) / 1000;
-  return at + Math.max(0, elapsed);
+/** Same episode of the same show from the same place. */
+export function isSameShow(a: PartyShow | null, b: PartyShow | null): boolean {
+  if (!a || !b) return a === b;
+  return (
+    a.provider === b.provider &&
+    a.providerId === b.providerId &&
+    a.episodeIndex === b.episodeIndex &&
+    a.mode === b.mode
+  );
 }

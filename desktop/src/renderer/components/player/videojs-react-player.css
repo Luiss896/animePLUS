@@ -153,3 +153,23 @@
 .oa-shader-compare > * {
   pointer-events: auto;
 }
+
+/*
+ * Guests of a watch party: the host decides when to play and where, so the controls
+ * for that are shown as they are but do nothing. Volume, subtitles and fullscreen
+ * stay their own.
+ */
+.oa-party-guest .media-button--play,
+.oa-party-guest .media-button--seek,
+.oa-party-guest .media-button--playback-rate {
+  pointer-events: none;
+  opacity: 0.4;
+}
+
+.oa-party-guest .media-time-controls .media-slider {
+  pointer-events: none;
+}
+
+.oa-party-guest .media-time-controls .media-slider__thumb {
+  visibility: hidden;
+}

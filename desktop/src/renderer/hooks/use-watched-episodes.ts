@@ -4,8 +4,8 @@ import type { HistoryEntry } from "@/shared/types";
 
 /**
  * Fraction of an episode that must be watched before it counts as seen.
- * Mirrors `COMPLETED_FRACTION` in `history-page.tsx` so the checkmark on an
- * episode and the "completed" badge in the history agree on what finished means.
+ * The history page uses the same `isCompleted`, so the checkmark on an episode and
+ * "Finished" in the history agree on what finished means.
  */
 const COMPLETED_FRACTION = 0.9;
 

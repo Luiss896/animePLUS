@@ -124,6 +124,15 @@ app.on("ready", () => {
   });
 });
 
+// Opening the app again brings back the window that is already there.
+app.on("second-instance", (_event, argv) => {
+  const mainWindow = BrowserWindow.getAllWindows().find((win) => win.isVisible());
+  if (mainWindow?.isMinimized()) mainWindow.restore();
+  mainWindow?.focus();
+  const deepLink = findDeepLinkArg(argv);
+  if (deepLink) completeAniListOAuthFromDeepLink(deepLink);
+});
+
 // Hidden provider windows are destroyed on shutdown so this event can fire
 // after the user closes the visible window. We quit on all platforms.
 app.on("window-all-closed", () => {

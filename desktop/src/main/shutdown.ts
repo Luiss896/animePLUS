@@ -4,6 +4,7 @@ import { unregisterListeners } from "@/main/ipc/listeners";
 import { destroyAnidbBrowser } from "@/main/ipc/stream-provider/stream-providers/anidb/anidb-browser-fetch";
 import { destroyHianimeBrowser } from "@/main/ipc/stream-provider/stream-providers/hianime/hianime-browser-fetch";
 import { destroyFlixcloudBrowser } from "@/main/ipc/stream-provider/stream-providers/reanime/flixcloud-browser-upstream";
+import { stopWatchPartyOnQuit } from "@/main/ipc/watch-party/watch-party-listeners";
 import { stopStreamProxy } from "@/main/stream-proxy";
 
 let didShutdown = false;
@@ -34,6 +35,7 @@ export function shutdownBackgroundResources(): void {
   destroyAnidbBrowser();
   destroyFlixcloudBrowser();
   destroyHiddenWindows();
+  stopWatchPartyOnQuit();
   unregisterListeners();
   stopStreamProxy();
 }

@@ -3,55 +3,45 @@ import React, { useCallback, useEffect, useState } from "react";
 
 import { HalftoneImage } from "@/renderer/components/koma/halftone-image";
 import { PAGE_CLASS, PageHeader } from "@/renderer/components/page-header";
+import { SectionHeading } from "@/renderer/components/section-heading";
 import { Button } from "@/renderer/components/ui/button";
 import { Input } from "@/renderer/components/ui/input";
-import { Textarea } from "@/renderer/components/ui/textarea";
-import { SectionHeading } from "@/renderer/components/section-heading";
-import { useWatchParty } from "@/renderer/features/watch-party/party-provider";
+import { MemberList } from "@/renderer/components/watch-party/member-list";
+import { type PartySession, useWatchParty } from "@/renderer/features/watch-party/party-provider";
+import {
+  formatRoomCode,
+  isCompleteRoomCode,
+  normalizeRoomCode,
+} from "@/renderer/features/watch-party/room-code";
 import { useWelcomeRecentlyWatched } from "@/renderer/hooks/use-welcome-recently-watched";
 import { cn } from "@/renderer/lib/utils";
+import { PARTY_MAX_PEOPLE } from "@/shared/watch-party/protocol";
 
 /**
- * Watch party page.
+ * Watch party page: open or join a room, and see who is in it. Playback belongs to
+ * the watch page, so nothing here knows about it.
  *
- * Setup only: create or join a room, and presence. The player is driven from the
- * watch page, which is where a `<video>` exists — this page never needs to know
- * about playback.
- *
- * Two transports, and the difference the user sees is how the two sides find each
- * other. On the same network the host simply reads out an address and a PIN. Over
- * the internet there is no address to read: the host and guest exchange two codes,
- * which is the cost of not running a signalling server.
+ * There are two ways to meet. Over the internet the host reads out an eight digit
+ * code. On the same network an address and a PIN do the same without leaving it.
  */
 
-type Tone = "muted" | "ok" | "warn" | "bad";
+type Tone = "muted" | "ok" | "warn";
 
-function statusLabel(state: string): { text: string; tone: Tone } {
-  switch (state) {
-    case "listening":
-      return { text: "Waiting for the other person", tone: "warn" };
-    case "connecting":
-      return { text: "Connecting…", tone: "warn" };
-    case "connected":
-      return { text: "Connected", tone: "ok" };
-    case "closed":
-      return { text: "Disconnected", tone: "bad" };
-    case "error":
-      return { text: "Error", tone: "bad" };
-    default:
-      return { text: "Not active", tone: "muted" };
-  }
+function describeStatus(session: PartySession): { text: string; tone: Tone } {
+  if (session.busy) return { text: "Connecting…", tone: "warn" };
+  if (session.role === null) return { text: "Not active", tone: "muted" };
+  if (!session.online) return { text: "Connecting…", tone: "warn" };
+  if (!session.hostPresent) return { text: "The host is not answering", tone: "warn" };
+  return { text: "Connected", tone: "ok" };
 }
 
 const TONE_CLASS: Record<Tone, string> = {
   muted: "bg-muted-foreground",
   ok: "bg-accent-glow",
   warn: "bg-foreground animate-pulse",
-  bad: "bg-destructive",
 };
 
 const fieldLabelClass = "flex flex-col gap-[7px] text-sm text-muted-foreground";
-const codeClass = "font-mono text-[13px] leading-relaxed";
 
 /** Three panels from what you watched last, as the page's opening picture. */
 function PartyPanels() {
@@ -106,30 +96,37 @@ function CopyButton({ label, value }: { label: string; value: string }) {
 }
 
 export function PartyPage() {
-  const { session, actions, displayName, setDisplayName } = useWatchParty();
+  const {
+    session,
+    displayName,
+    setDisplayName,
+    createRoom,
+    joinWithCode,
+    joinLan,
+    leave,
+    openShow,
+  } = useWatchParty();
   const [address, setAddress] = useState("");
   const [pin, setPin] = useState("");
-  const [inviteInput, setInviteInput] = useState("");
-  const [answerInput, setAnswerInput] = useState("");
+  const [code, setCode] = useState("");
   const [nameDraft, setNameDraft] = useState(displayName);
 
   useEffect(() => {
     setNameDraft(displayName);
   }, [displayName]);
 
-  const status = statusLabel(session.status);
+  const status = describeStatus(session);
   const isHost = session.role === "host";
-  const active = session.role !== null;
-  const overInternet = session.transportKind === "webrtc";
-  const busy = session.status === "connecting";
+  const isInRoom = session.role !== null;
+  const { busy } = session;
 
   return (
     <div className={cn(PAGE_CLASS, "gap-10")}>
       <PageHeader
         title="Watch party"
-        description="Watch an episode in sync with someone else who has animePLUS."
+        description={`Watch an episode in sync with up to ${PARTY_MAX_PEOPLE - 1} other people who have animePLUS.`}
         action={
-          <span className="flex items-center gap-2.5" data-party-status={session.status}>
+          <span className="flex items-center gap-2.5" data-party-status={status.text}>
             <span
               aria-hidden="true"
               className={cn("h-2.5 w-2.5 -skew-x-[9deg]", TONE_CLASS[status.tone])}
@@ -139,42 +136,12 @@ export function PartyPage() {
         }
       />
 
-      {active ? null : <PartyPanels />}
-
-      {/*
-        Neutral, not red: the session is still trying. The guest sees this while the
-        host has not pasted the answer code yet, which used to be reported as a
-        failure it had not suffered.
-      */}
-      {session.notice ? (
-        <p data-party-notice className="flex gap-3.5">
-          <span aria-hidden="true" className="oa-mark shrink-0" />
-          {session.notice}
-        </p>
-      ) : null}
+      {isInRoom ? null : <PartyPanels />}
 
       {session.error ? (
-        <div data-party-error className="flex max-w-3xl flex-col gap-2 text-destructive">
-          <span>{session.error}</span>
-          {/*
-            Shown because a failed peer connection has two very different causes and
-            the counts tell them apart: no `srflx` means no public address was found,
-            so nothing outside this network can ever connect; plenty of `srflx` with a
-            failure means the networks refuse the direct path.
-          */}
-          {session.diagnostics ? (
-            <span className="font-mono text-sm text-muted-foreground" data-party-diagnostics>
-              candidates: {session.diagnostics.hostCandidates} host,{" "}
-              {session.diagnostics.srflxCandidates} public, {session.diagnostics.relayCandidates}{" "}
-              relay · ICE: {session.diagnostics.iceState} · peer:{" "}
-              {session.diagnostics.connectionState}
-            </span>
-          ) : null}
-          <span className="text-sm text-muted-foreground">
-            Try again and exchange the two codes quickly — the connection attempt gives up after
-            about a minute. If it keeps failing, use same-network mode.
-          </span>
-        </div>
+        <p role="alert" data-party-error className="max-w-3xl text-destructive">
+          {session.error}
+        </p>
       ) : null}
 
       <section className="flex flex-col gap-2">
@@ -184,7 +151,7 @@ export function PartyPage() {
             <Input
               value={nameDraft}
               maxLength={32}
-              placeholder="How the other person will see you"
+              placeholder="How the others will see you"
               onChange={(e) => setNameDraft(e.target.value)}
               onBlur={() => setDisplayName(nameDraft)}
               className="text-foreground"
@@ -197,180 +164,150 @@ export function PartyPage() {
         <p className="text-sm text-muted-foreground">Your account name is never used.</p>
       </section>
 
-      {!active ? (
-        <>
-          <div className="grid gap-x-16 gap-y-10 lg:grid-cols-2">
-            <section className="flex flex-col items-start gap-5 border-t border-border pt-[26px]">
-              <div className="flex min-h-[84px] flex-col gap-1.5">
-                <SectionHeading title="Same network" />
-                <p className="text-muted-foreground">
-                  You are on the same Wi-Fi or router. Nothing travels over the internet.
-                </p>
-              </div>
-              <Button
-                size="lg"
-                className="ml-1"
-                data-party-action="create-lan"
-                disabled={busy}
-                onClick={() => void actions.startHost("lan")}
-              >
-                Create room
-              </Button>
-              <div className="flex w-full items-end gap-3">
-                <label className={cn(fieldLabelClass, "min-w-0 flex-1")}>
-                  Address
-                  <Input
-                    data-party-input="address"
-                    placeholder="192.168.0.10:54321"
-                    value={address}
-                    className="text-foreground"
-                    onChange={(e) => setAddress(e.target.value)}
-                  />
-                </label>
-                <label className={cn(fieldLabelClass, "w-[120px]")}>
-                  PIN
-                  <Input
-                    data-party-input="pin"
-                    placeholder="6 digits"
-                    value={pin}
-                    inputMode="numeric"
-                    maxLength={6}
-                    className="text-foreground"
-                    onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-                  />
-                </label>
-                <Button
-                  variant="outline"
-                  className="h-11"
-                  data-party-action="join-lan"
-                  disabled={!address.trim() || pin.length !== 6 || busy}
-                  onClick={() => void actions.joinLan(address, pin)}
-                >
-                  Join
-                </Button>
-              </div>
-            </section>
-
-            <section className="flex flex-col items-start gap-5 border-t border-border pt-[26px]">
-              <div className="flex min-h-[84px] flex-col gap-1.5">
-                <SectionHeading title="Over the internet" />
-                <p className="text-muted-foreground">
-                  The other person is elsewhere. You exchange two codes, and the connection runs
-                  directly between the two computers.
-                </p>
-              </div>
-              <Button
-                size="lg"
-                className="ml-1"
-                data-party-action="create-wrtc"
-                disabled={busy}
-                onClick={() => void actions.startHost("webrtc")}
-              >
-                Create invite
-              </Button>
-              <div className="flex w-full items-end gap-3">
-                <label className={cn(fieldLabelClass, "min-w-0 flex-1")}>
-                  Invite code
-                  <Textarea
-                    data-party-input="invite"
-                    placeholder="APW1:…"
-                    value={inviteInput}
-                    rows={1}
-                    className={cn(codeClass, "h-11 min-h-[44px] resize-none text-foreground")}
-                    onChange={(e) => setInviteInput(e.target.value)}
-                  />
-                </label>
-                <Button
-                  variant="outline"
-                  className="h-11"
-                  data-party-action="join-wrtc"
-                  disabled={!inviteInput.trim() || busy}
-                  onClick={() => void actions.joinWithCode(inviteInput)}
-                >
-                  Join
-                </Button>
-              </div>
-            </section>
-          </div>
-          <p className="max-w-3xl text-sm text-muted-foreground">
-            Over a direct connection, some corporate networks or very restrictive NATs can block the
-            link. If that happens, use same-network mode.
-          </p>
-        </>
-      ) : null}
-
-      {/* Host, internet: hand out the invite, take back the answer. */}
-      {isHost && overInternet && session.inviteCode ? (
+      {isInRoom ? null : (
         <div className="grid gap-x-16 gap-y-10 lg:grid-cols-2">
-          <section className="flex flex-col items-start gap-4">
-            <SectionHeading title="1. Send this code" />
-            <Textarea
-              readOnly
-              data-party-invite
-              aria-label="Invite code"
-              value={session.inviteCode}
-              rows={5}
-              className={codeClass}
-              onFocus={(e) => e.currentTarget.select()}
-            />
-            <CopyButton label="invite" value={session.inviteCode} />
+          <section className="flex flex-col items-start gap-5 border-t border-border pt-[26px]">
+            <div className="flex min-h-[84px] flex-col gap-1.5">
+              <SectionHeading title="Over the internet" />
+              <p className="text-muted-foreground">
+                One person creates the room and reads its 8 digits to the others.
+              </p>
+            </div>
+            <Button
+              size="lg"
+              className="ml-1"
+              data-party-action="create-internet"
+              disabled={busy}
+              onClick={() => void createRoom("internet")}
+            >
+              Create room
+            </Button>
+            <form
+              className="flex w-full items-end gap-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (isCompleteRoomCode(code) && !busy) void joinWithCode(code);
+              }}
+            >
+              <label className={cn(fieldLabelClass, "w-[220px]")}>
+                Room code
+                <Input
+                  data-party-input="code"
+                  placeholder="1234 5678"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={formatRoomCode(code)}
+                  className="font-display text-xl tracking-[0.08em] text-foreground"
+                  onChange={(e) => setCode(normalizeRoomCode(e.target.value))}
+                />
+              </label>
+              <Button
+                type="submit"
+                variant="outline"
+                className="h-11"
+                data-party-action="join-internet"
+                disabled={!isCompleteRoomCode(code) || busy}
+              >
+                Join
+              </Button>
+            </form>
             <p className="text-sm text-muted-foreground">
-              Send it over WhatsApp, Discord, anywhere. It is valid for this session only.
+              Messages pass through free public relay servers, encrypted with the code. The video
+              never does: everyone loads their own.
             </p>
           </section>
 
-          <section className="flex flex-col items-start gap-4">
-            <SectionHeading title="2. Paste their reply" />
-            <Textarea
-              data-party-input="answer"
-              aria-label="Answer code"
-              placeholder="APW1A:…"
-              value={answerInput}
-              rows={5}
-              className={codeClass}
-              onChange={(e) => setAnswerInput(e.target.value)}
-            />
+          <section className="flex flex-col items-start gap-5 border-t border-border pt-[26px]">
+            <div className="flex min-h-[84px] flex-col gap-1.5">
+              <SectionHeading title="Same network" />
+              <p className="text-muted-foreground">
+                You are all on the same Wi-Fi or router. Nothing travels over the internet.
+              </p>
+            </div>
             <Button
-              className="ml-1"
-              data-party-action="accept-answer"
-              disabled={!answerInput.trim() || busy}
-              onClick={() => void actions.acceptAnswerCode(answerInput)}
+              size="lg"
+              variant="outline"
+              data-party-action="create-lan"
+              disabled={busy}
+              onClick={() => void createRoom("lan")}
             >
-              Connect
+              Create room
             </Button>
+            <form
+              className="flex w-full items-end gap-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (address.trim() && pin.length === 6 && !busy) void joinLan(address, pin);
+              }}
+            >
+              <label className={cn(fieldLabelClass, "min-w-0 flex-1")}>
+                Address
+                <Input
+                  data-party-input="address"
+                  placeholder="192.168.0.10:54321"
+                  value={address}
+                  className="text-foreground"
+                  onChange={(e) => setAddress(e.target.value)}
+                />
+              </label>
+              <label className={cn(fieldLabelClass, "w-[120px]")}>
+                PIN
+                <Input
+                  data-party-input="pin"
+                  placeholder="6 digits"
+                  value={pin}
+                  inputMode="numeric"
+                  maxLength={6}
+                  className="text-foreground"
+                  onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+                />
+              </label>
+              <Button
+                type="submit"
+                variant="outline"
+                className="h-11"
+                data-party-action="join-lan"
+                disabled={!address.trim() || pin.length !== 6 || busy}
+              >
+                Join
+              </Button>
+            </form>
           </section>
         </div>
+      )}
+
+      {busy ? (
+        <Button variant="outline" className="self-start" onClick={() => void leave()}>
+          Cancel
+        </Button>
       ) : null}
 
-      {/* Guest, internet: send the answer back. */}
-      {!isHost && overInternet && session.answerCode ? (
-        <section className="flex max-w-3xl flex-col items-start gap-4">
-          <SectionHeading title="Send this answer code back" />
-          <Textarea
-            readOnly
-            data-party-answer
-            aria-label="Answer code"
-            value={session.answerCode}
-            rows={5}
-            className={codeClass}
-            onFocus={(e) => e.currentTarget.select()}
-          />
-          <CopyButton label="answer" value={session.answerCode} />
+      {session.code ? (
+        <section className="flex flex-col gap-3">
+          <SectionHeading title="Read this code to the others" />
+          <div className="flex items-center gap-6">
+            <code
+              data-party-code={session.code}
+              className="select-text font-display text-[56px] leading-tight tracking-[0.08em]"
+            >
+              {formatRoomCode(session.code)}
+            </code>
+            <CopyButton label="code" value={formatRoomCode(session.code)} />
+          </div>
           <p className="text-sm text-muted-foreground">
-            The host pastes it to complete the connection.
+            It works until you close the room. More people can join at any time.
           </p>
         </section>
       ) : null}
 
-      {/* Host, LAN: address and PIN. */}
-      {isHost && !overInternet && session.hostInfo ? (
+      {session.lan ? (
         <section className="flex flex-col gap-5">
-          <SectionHeading title="Share with the other person" />
+          <SectionHeading title="Share with the others" />
           <div className="flex flex-wrap gap-x-16 gap-y-6">
             <div className="flex flex-col gap-2">
               <span className="text-sm text-muted-foreground">Address</span>
-              {session.hostInfo.addresses.length > 0 ? (
-                session.hostInfo.addresses.map((value) => (
+              {session.lan.addresses.length > 0 ? (
+                session.lan.addresses.map((value) => (
                   <div key={value} className="flex items-center gap-5">
                     <code
                       data-party-address={value}
@@ -382,96 +319,52 @@ export function PartyPage() {
                   </div>
                 ))
               ) : (
-                <p className="text-muted-foreground">
-                  No network address found. Are you both on the same network?
-                </p>
+                <p className="text-muted-foreground">This computer is not on any network.</p>
               )}
             </div>
             <div className="flex flex-col gap-2">
               <span className="text-sm text-muted-foreground">PIN</span>
               <div className="flex items-center gap-5">
                 <code
-                  data-party-pin={session.hostInfo.pin}
+                  data-party-pin={session.lan.pin}
                   className="select-text font-display text-[28px] leading-tight tracking-[0.15em]"
                 >
-                  {session.hostInfo.pin}
+                  {session.lan.pin}
                 </code>
-                <CopyButton label="pin" value={session.hostInfo.pin} />
+                <CopyButton label="pin" value={session.lan.pin} />
               </div>
             </div>
           </div>
-          <p className="text-sm text-muted-foreground">Nothing leaves your local network.</p>
+          <p className="text-sm text-muted-foreground">
+            If Windows asks, allow animePLUS on private networks. Nothing leaves your local network.
+          </p>
         </section>
       ) : null}
 
-      {active ? (
+      {isInRoom ? (
         <section className="flex flex-col items-start gap-5 border-t border-border pt-[26px]">
-          <SectionHeading title="In the room" />
-          <ul className="flex flex-col gap-2.5">
-            <li className="flex items-center gap-3">
-              <span aria-hidden="true" className="h-2.5 w-2.5 -skew-x-[9deg] bg-accent-glow" />
-              <strong className="font-bold">{displayName}</strong>
-              <span className="text-muted-foreground">
-                {isHost ? "host" : "guest"}, {overInternet ? "internet" : "local network"}
-              </span>
-            </li>
-            <li data-party-peer={session.peerName ?? ""} className="flex items-center gap-3">
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "h-2.5 w-2.5 -skew-x-[9deg]",
-                  session.peerName ? "bg-accent-glow" : "bg-input"
-                )}
-              />
-              {session.peerName ? (
-                <>
-                  <strong className="font-bold">{session.peerName}</strong>
-                  <span className="text-muted-foreground">
-                    {isHost ? "guest" : "host"}
-                    {isHost && session.guestBuffering ? ", buffering" : ""}
-                  </span>
-                </>
-              ) : (
-                <span className="text-muted-foreground">
-                  {isHost
-                    ? overInternet
-                      ? "Waiting for their reply"
-                      : "No guest connected"
-                    : "Waiting for the host"}
-                </span>
-              )}
-            </li>
-          </ul>
-
+          <SectionHeading
+            title="In the room"
+            meta={`${session.members.length} of ${PARTY_MAX_PEOPLE}`}
+          />
+          <MemberList members={session.members} />
           <p>
-            Open an episode: the host picks what to watch and the other person follows
-            automatically.
+            {isHost
+              ? "Open an episode when you like: it opens for everybody."
+              : session.show
+                ? `The room is watching ${session.show.title || "an episode"}, episode ${session.show.episodeIndex}.`
+                : "When the host opens an episode, it opens here too."}
           </p>
-
-          <div className="flex flex-col gap-1 text-sm text-muted-foreground">
-            {isHost && session.latencyMs != null ? (
-              <p data-party-latency={session.latencyMs}>Latency: {session.latencyMs} ms</p>
+          <div className="flex items-center gap-3">
+            {!isHost && session.show ? (
+              <Button className="ml-1" data-party-action="open-show" onClick={openShow}>
+                Go to the episode
+              </Button>
             ) : null}
-            {!isHost && session.lastHeartbeatAt ? <p>In contact with the host.</p> : null}
-            {/*
-              Always visible over the internet, not only on failure: it is the one
-              piece of information that distinguishes "no public address was found"
-              from "the networks refuse the direct path", and the user can read it
-              out without waiting for something to break.
-            */}
-            {overInternet && session.diagnostics ? (
-              <p className="font-mono text-[13px]" data-party-diagnostics>
-                candidates: {session.diagnostics.hostCandidates} host,{" "}
-                {session.diagnostics.srflxCandidates} public, {session.diagnostics.relayCandidates}{" "}
-                relay · ICE: {session.diagnostics.iceState} · peer:{" "}
-                {session.diagnostics.connectionState}
-              </p>
-            ) : null}
+            <Button variant="outline" data-party-action="leave" onClick={() => void leave()}>
+              {isHost ? "Close the room" : "Leave the room"}
+            </Button>
           </div>
-
-          <Button variant="outline" data-party-action="leave" onClick={() => void actions.leave()}>
-            Leave the room
-          </Button>
         </section>
       ) : null}
     </div>

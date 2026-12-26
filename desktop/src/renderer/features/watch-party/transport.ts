@@ -1,66 +1,33 @@
-import type { PartyMessage } from "@/shared/watch-party/protocol";
+import type {
+  PartyGuestMessage,
+  PartyHostMessage,
+  PartyMessage,
+} from "@/shared/watch-party/protocol";
 
 /**
- * Transport abstraction for a watch party.
- *
- * The sync engine talks only to this interface, so LAN and WebRTC differ in how
- * bytes travel and in nothing else. That is what keeps the session logic testable
- * against one transport and reusable for the other.
+ * How bytes travel. The session talks only to this interface, so a room on the
+ * local network and one over the internet behave exactly the same.
  */
-export type PartyTransportKind = "lan" | "webrtc";
+export type PartyTransportKind = "lan" | "internet";
 
-/** Connection state as reported by the transport. Mirrors the main-process shape. */
-export type PartyTransportStatus = {
-  state: "idle" | "listening" | "connecting" | "connected" | "closed" | "error";
-  /** Fatal: the session will not recover on its own. Cleared when one arrives without it. */
-  error?: string;
-  /**
-   * Non-fatal information about a session that is still trying.
-   *
-   * Exists because "ICE failed" and "the other person has not pasted the code yet"
-   * look identical from the guest's side. Reporting the first as a hard error told
-   * the user their connection had failed while it was simply waiting — and the
-   * message then stayed on screen even after the connection came up.
-   */
-  notice?: string;
+export type PartyTransportEvents<Inbound extends PartyMessage> = {
+  /** `from` identifies the sender for as long as it stays in the room. */
+  onMessage: (message: Inbound, from: string) => void;
+  /** Whether messages can currently leave this computer. Reconnection is automatic. */
+  onOnline: (online: boolean) => void;
+  /** The room is gone for good; the transport has stopped trying. */
+  onFailed: (reason: string) => void;
 };
 
-export type PartyTransportHandlers = {
-  onMessage: (msg: PartyMessage) => void;
-  onStatus: (status: PartyTransportStatus) => void;
-  /**
-   * WebRTC only: what the connection attempt actually did.
-   *
-   * Without this a failed party is an opaque "could not connect", and the two
-   * causes that matter — the two machines cannot reach each other at all, versus
-   * the codes arrived too late — are indistinguishable from the outside.
-   */
-  onDiagnostics?: (info: PartyDiagnostics) => void;
-};
-
-export type PartyDiagnostics = {
-  /** Candidates gathered locally, by kind. `relay` is always 0: no TURN. */
-  hostCandidates: number;
-  srflxCandidates: number;
-  relayCandidates: number;
-  /** `RTCPeerConnection.iceConnectionState` as of the last change. */
-  iceState: string;
-  /** `RTCPeerConnection.connectionState` as of the last change. */
-  connectionState: string;
-  /** Whether a public address was discovered — without one, only same-network works. */
-  publicAddressFound: boolean;
-};
-
-export interface PartyTransport {
+export interface HostTransport {
   readonly kind: PartyTransportKind;
-  /** Send in the outbound direction for this peer's role. */
-  send(message: PartyMessage): Promise<{ ok: boolean; error?: string }>;
+  /** Without `to`, the message goes to every guest. */
+  send(message: PartyHostMessage, to?: string): void;
   close(): Promise<void>;
 }
 
-/** What the host needs to display so a guest can reach it. */
-export type PartyHostInfo = {
-  port: number;
-  pin: string;
-  addresses: string[];
-};
+export interface GuestTransport {
+  readonly kind: PartyTransportKind;
+  send(message: PartyGuestMessage): void;
+  close(): Promise<void>;
+}

@@ -43,6 +43,7 @@ import {
   isAssSubtitleUrl,
   isWebVttSubtitleUrl,
 } from "@/main/utils/ass-to-webvtt";
+import { cleanTranscodeCache } from "@/main/utils/clean-transcode-cache";
 import type { HlsVideoVariant } from "@/shared/utils/hls-master";
 import {
   filterHlsMasterToVariant,
@@ -276,6 +277,7 @@ function getInputPermissiveHlsArgs(): string[] {
 
 export function startStreamProxy(): Promise<number> {
   if (server) return Promise.resolve(proxyPort);
+  void cleanTranscodeCache(transcodeCacheDir);
 
   return new Promise((resolve) => {
     server = http.createServer(handleStreamRequest);

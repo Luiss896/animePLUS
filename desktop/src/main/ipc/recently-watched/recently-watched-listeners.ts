@@ -41,98 +41,81 @@ function isValidHistoryEntry(x: unknown): x is HistoryEntry {
   return true;
 }
 
-async function readAllEntries(filePath: string): Promise<HistoryEntry[]> {
+/**
+ * Everything here is synchronous on purpose. Each change reads the whole file and
+ * writes it back; with asynchronous calls two of them could overlap, and the later
+ * write dropped what the earlier one had added. The file is small and changes a few
+ * times per episode.
+ */
+function readEntries(filePath: string): HistoryEntry[] {
+  let raw: string;
   try {
-    const raw = await fs.promises.readFile(filePath, "utf-8");
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isValidHistoryEntry);
-  } catch (err: unknown) {
-    const code =
-      err && typeof err === "object" && "code" in err ? (err as { code?: string }).code : undefined;
-    if (code === "ENOENT") return [];
-    return [];
+    raw = fs.readFileSync(filePath, "utf-8");
+  } catch (error: unknown) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    // Locked or unreadable is not the same as empty: the caller must not write over it.
+    throw error;
   }
-}
-
-async function writeAllEntries(filePath: string, entries: HistoryEntry[]): Promise<void> {
-  await fs.promises.writeFile(filePath, JSON.stringify(entries), "utf-8");
-}
-
-async function upsertEntryAsync(entry: HistoryEntry): Promise<void> {
-  const filePath = getFilePath();
-  const existing = await readAllEntries(filePath);
-  const next = existing.filter((e) => e.id !== entry.id);
-  next.push(entry);
-  await writeAllEntries(filePath, next);
-}
-
-function upsertEntrySync(entry: HistoryEntry): void {
-  const filePath = getFilePath();
-  let existing: HistoryEntry[] = [];
   try {
-    const raw = fs.readFileSync(filePath, "utf-8");
     const parsed: unknown = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      existing = parsed.filter(isValidHistoryEntry);
-    }
+    if (Array.isArray(parsed)) return parsed.filter(isValidHistoryEntry);
   } catch {
-    existing = [];
+    // Damaged: handled below.
   }
-  const next = existing.filter((e) => e.id !== entry.id);
-  next.push(entry);
-  fs.writeFileSync(filePath, JSON.stringify(next), "utf-8");
+  fs.copyFileSync(filePath, `${filePath}.damaged`);
+  return [];
+}
+
+/** Written aside and then swapped in, so a crash cannot leave half a file. */
+function writeEntries(filePath: string, entries: HistoryEntry[]): void {
+  const temporaryPath = `${filePath}.tmp`;
+  fs.writeFileSync(temporaryPath, JSON.stringify(entries), "utf-8");
+  fs.renameSync(temporaryPath, filePath);
+}
+
+function upsertEntry(entry: unknown): void {
+  if (isIncognitoEnabled() || !isValidHistoryEntry(entry)) return;
+  try {
+    const filePath = getFilePath();
+    const others = readEntries(filePath).filter((e) => e.id !== entry.id);
+    writeEntries(filePath, [...others, entry]);
+  } catch {
+    // Ignore write errors (e.g. disk full)
+  }
 }
 
 export function addRecentlyWatchedListeners() {
-  ipcMain.handle(RECENTLY_WATCHED_UPSERT_CHANNEL, async (_event, entry: unknown): Promise<void> => {
-    if (isIncognitoEnabled()) return;
-    if (!isValidHistoryEntry(entry)) return;
-    try {
-      await upsertEntryAsync(entry);
-    } catch {
-      // Ignore write errors (e.g. disk full)
-    }
+  ipcMain.handle(RECENTLY_WATCHED_UPSERT_CHANNEL, (_event, entry: unknown): void => {
+    upsertEntry(entry);
   });
   ipcMain.on(RECENTLY_WATCHED_UPSERT_SYNC_CHANNEL, (event, entry: unknown): void => {
-    if (isIncognitoEnabled() || !isValidHistoryEntry(entry)) {
-      event.returnValue = undefined;
-      return;
-    }
-    try {
-      upsertEntrySync(entry);
-    } catch {
-      // Ignore write errors (e.g. disk full)
-    }
+    upsertEntry(entry);
     event.returnValue = undefined;
   });
 
-  ipcMain.handle(RECENTLY_WATCHED_READ_CHANNEL, async (): Promise<HistoryEntry[]> => {
-    const filePath = getFilePath();
+  ipcMain.handle(RECENTLY_WATCHED_READ_CHANNEL, (): HistoryEntry[] => {
     try {
-      return await readAllEntries(filePath);
+      return readEntries(getFilePath());
     } catch {
       return [];
     }
   });
 
-  ipcMain.handle(RECENTLY_WATCHED_CLEAR_CHANNEL, async (): Promise<void> => {
-    const filePath = getFilePath();
+  ipcMain.handle(RECENTLY_WATCHED_CLEAR_CHANNEL, (): void => {
     try {
-      await fs.promises.writeFile(filePath, "[]", "utf-8");
+      writeEntries(getFilePath(), []);
     } catch {
       // Ignore write errors
     }
   });
 
-  ipcMain.handle(RECENTLY_WATCHED_REMOVE_CHANNEL, async (_event, id: unknown): Promise<void> => {
+  ipcMain.handle(RECENTLY_WATCHED_REMOVE_CHANNEL, (_event, id: unknown): void => {
     if (typeof id !== "string" || id.length === 0) return;
-    const filePath = getFilePath();
     try {
-      const existing = await readAllEntries(filePath);
+      const filePath = getFilePath();
+      const existing = readEntries(filePath);
       const next = existing.filter((e) => e.id !== id);
-      if (next.length === existing.length) return;
-      await writeAllEntries(filePath, next);
+      if (next.length !== existing.length) writeEntries(filePath, next);
     } catch {
       // Ignore write errors
     }

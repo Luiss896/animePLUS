@@ -1,58 +1,54 @@
-import type { PartyMessage } from "@/shared/watch-party/protocol";
+import type { PartyGuestMessage, PartyHostMessage } from "@/shared/watch-party/protocol";
 
-import type {
-  PartyHostInfo,
-  PartyTransport,
-  PartyTransportHandlers,
-} from "./transport";
+import type { GuestTransport, HostTransport, PartyTransportEvents } from "./transport";
 
 /**
- * LAN transport, backed by the main process.
+ * Transport for rooms on the local network, backed by the main process.
  *
- * The renderer does not open the socket itself: it is served from `file://`, so
- * its origin is `null` and any request to `http://192.168.x.x` is cross-origin and
- * would be refused by `EventSource`. Main does the networking and these functions
- * are a thin IPC shim.
- *
- * `window.watchParty` keeps a single handler slot, so installing handlers here
- * replaces any previous ones. Only one session can be active at a time, which is
- * exactly the assumption this module relies on.
+ * The renderer cannot open these connections itself: it is served from `file://`,
+ * and a request from there to `http://192.168.x.x` is refused as cross-origin. Main
+ * validates every message before passing it on, hence the plain casts.
  */
-
-async function send(message: PartyMessage): Promise<{ ok: boolean; error?: string }> {
-  return window.watchParty.send(message);
-}
-
-export async function createLanHost(
-  handlers: PartyTransportHandlers,
-  displayName: string
-): Promise<{ info: PartyHostInfo; transport: PartyTransport }> {
-  window.watchParty.onMessage(handlers.onMessage);
-  window.watchParty.onStatus(handlers.onStatus);
-
-  const info = await window.watchParty.startHost(displayName);
-  return { info, transport: { kind: "lan", send, close: closeLan } };
-}
-
-export async function createLanGuest(
-  handlers: PartyTransportHandlers,
-  address: string,
-  pin: string
-): Promise<PartyTransport> {
-  window.watchParty.onMessage(handlers.onMessage);
-  window.watchParty.onStatus(handlers.onStatus);
-
-  const result = await window.watchParty.join(address, pin);
-  // Discriminate on the success case rather than `!result.ok`: narrowing on the
-  // union works from either side, and this reads as "keep going only when joined".
-  if (result.ok === true) {
-    return { kind: "lan", send, close: closeLan };
-  }
-  window.watchParty.clearHandlers();
-  throw new Error(result.error);
-}
-
-async function closeLan(): Promise<void> {
+async function close(): Promise<void> {
+  window.watchParty.setListener(null);
   await window.watchParty.stop();
-  window.watchParty.clearHandlers();
+}
+
+export async function openLanHost(
+  events: PartyTransportEvents<PartyGuestMessage>
+): Promise<{ transport: HostTransport; pin: string; addresses: string[] }> {
+  window.watchParty.setListener({
+    onMessage: (message, from) => events.onMessage(message as PartyGuestMessage, from),
+    onOnline: events.onOnline,
+    onFailed: events.onFailed,
+  });
+  const { pin, addresses } = await window.watchParty.startHost();
+  return {
+    pin,
+    addresses,
+    transport: {
+      kind: "lan",
+      send: (message, to) => void window.watchParty.send(message, to),
+      close,
+    },
+  };
+}
+
+export async function openLanGuest(
+  address: string,
+  pin: string,
+  selfId: string,
+  events: PartyTransportEvents<PartyHostMessage>
+): Promise<GuestTransport> {
+  window.watchParty.setListener({
+    onMessage: (message, from) => events.onMessage(message as PartyHostMessage, from),
+    onOnline: events.onOnline,
+    onFailed: events.onFailed,
+  });
+  const result = await window.watchParty.join(address, pin, selfId);
+  if (result.ok === false) {
+    window.watchParty.setListener(null);
+    throw new Error(result.error);
+  }
+  return { kind: "lan", send: (message) => void window.watchParty.send(message), close };
 }

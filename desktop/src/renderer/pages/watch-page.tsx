@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { DisabledStreamProviderDialog } from "@/renderer/components/disabled-stream-provider-dialog";
@@ -8,18 +8,17 @@ import {
   buildWatchSidebarEpisodes,
 } from "@/renderer/components/player/watch-episode-sidebar";
 import { WatchVideoPlayerShell } from "@/renderer/components/player/watch-video-player-shell";
-import { PartyStatusBar } from "@/renderer/components/watch-party/party-status-bar";
 import { Button } from "@/renderer/components/ui/button";
+import { PartyStatusBar } from "@/renderer/components/watch-party/party-status-bar";
 import { useWatchParty } from "@/renderer/features/watch-party/party-provider";
-import { usePartyPlayerBridge } from "@/renderer/features/watch-party/use-party-player";
 import { useGoBack } from "@/renderer/hooks/use-go-back";
-import { useWatchedEpisodes, showIdCandidates } from "@/renderer/hooks/use-watched-episodes";
+import { showIdCandidates, useWatchedEpisodes } from "@/renderer/hooks/use-watched-episodes";
 import {
   DEFAULT_STREAM_PROVIDER,
   STREAM_PROVIDER_LABELS,
+  type StreamProviderName,
   getEnabledStreamProviders,
   isHistoryProviderDisabled,
-  type StreamProviderName,
 } from "@/shared/stream-providers";
 import type {
   AniListMediaListStatus,
@@ -28,18 +27,21 @@ import type {
   ShowSearchResult,
 } from "@/shared/types";
 import { isHlsPlaylistUrl } from "@/shared/utils/hls-url";
+import { type PartyShow } from "@/shared/watch-party/protocol";
 
 import { type RichShowDetails, useShowDetails } from "../hooks/use-show-details";
 import {
+  type ShowMatchQuery,
   buildShowSearchQueries,
   isDecisiveShowMatch,
   pickBestShowMatch,
   scoreShowCandidate,
-  type ShowMatchQuery,
 } from "../lib/show-matching";
 
 /** How many automatic reconnects after a playback error before showing the manual overlay. */
 const MAX_AUTO_RECONNECT = 5;
+
+const HISTORY_SAVE_INTERVAL_MS = 30_000;
 
 /**
  * Score at which a cross-host match is trusted without trying more title
@@ -69,7 +71,8 @@ function buildQualityWarning(
   const declaredHeights = qualities
     .map((q) => q.height)
     .filter((h): h is number => typeof h === "number" && h > 0);
-  const best = declaredHeights.length > 0 ? Math.max(...declaredHeights) : (snapshot?.maxHeight ?? null);
+  const best =
+    declaredHeights.length > 0 ? Math.max(...declaredHeights) : (snapshot?.maxHeight ?? null);
   const meetsTarget = snapshot?.meetsPreferred ?? declaredHeights.some((h) => h >= TARGET_HEIGHT);
 
   if (meetsTarget) return null;
@@ -178,6 +181,8 @@ interface WatchState {
   resumeFromMs?: number;
   /** Optional stream provider override for this watch session only. */
   providerOverride?: HistoryEntry["provider"];
+  /** Set when a watch party opened this episode: which one of the room's it is. */
+  partyShowSeq?: number;
 }
 
 /**
@@ -329,7 +334,7 @@ export function WatchPage() {
     provider: showProvider,
   } = useShowDetails(
     disabledHistoryProvider ? undefined : episode?.id,
-    disabledHistoryProvider ? undefined : resolvedProviderId ?? undefined,
+    disabledHistoryProvider ? undefined : (resolvedProviderId ?? undefined),
     disabledHistoryProvider ? undefined : streamProviderOverride
   );
   showProviderRef.current = showProvider ?? null;
@@ -368,13 +373,15 @@ export function WatchPage() {
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
-  const { session: partySession, actions: partyActions } = useWatchParty();
+  const { session: party, publishShow } = useWatchParty();
+  const [partyDriftMs, setPartyDriftMs] = useState<number | null>(null);
+  const isPartyEpisode =
+    party.role === "host" || (party.role === "guest" && state?.partyShowSeq === party.showSeq);
 
   /**
-   * The provider id the series page — and a party guest — can actually resolve.
+   * The provider id the series page can actually resolve.
    *
-   * Declared here rather than next to the sidebar link because the party publish
-   * effect below needs it too. `showDetails.providerId` is authoritative (the id the
+   * `showDetails.providerId` is authoritative (the id the
    * provider itself answered with); every other source can carry an AniList media
    * id, and a bare integer is not a provider id — navigating with one produced
    * `hianime.at/watch/134131` → 404, so those are rejected rather than sent.
@@ -392,81 +399,26 @@ export function WatchPage() {
   }, [showDetails?.providerId, episode?.providerId, episode?.id]);
 
   /**
-   * Guest: the host's episode changes are handled by the provider — navigation has
-   * to work from any page, including when this page is not mounted at all.
+   * What is really playing, recorded when the stream loads. The page's other state
+   * can be ahead of it (an episode just clicked) or behind it (details still loading),
+   * and a guest needs the provider and the id that did work.
    */
-
-  /*
-   * Watch party wiring. Deliberately placed here, before the early returns below:
-   * hooks must run on every render, and `videoRef` has to exist first. Renders
-   * nothing when no party is active.
-   */
-  const { driftMs: partyDriftMs } = usePartyPlayerBridge({ videoRef });
-
-  /** Host: announce the current episode so the guest can load its own copy. */
-  const { publishShow } = partyActions;
+  const [loadedStream, setLoadedStream] = useState<Pick<
+    PartyShow,
+    "provider" | "providerId" | "episodeIndex" | "mode"
+  > | null>(null);
+  const partyTitle =
+    showDetails?.title.english ??
+    showDetails?.title.romaji ??
+    showDetails?.title.native ??
+    episode?.showName ??
+    episode?.title.english ??
+    "";
+  const partyMediaId = showDetails?.anilistMediaId ?? null;
   useEffect(() => {
-    if (partySession.role !== "host") return;
-    if (!showPageProviderId || !episode) return;
-    const title =
-      showDetails?.title.english ??
-      showDetails?.title.romaji ??
-      showDetails?.title.native ??
-      episode.showName ??
-      episode.title.english ??
-      "";
-    void publishShow({
-      provider: showProvider ?? DEFAULT_STREAM_PROVIDER,
-      providerId: showPageProviderId,
-      anilistMediaId: showDetails?.anilistMediaId ?? null,
-      title,
-      episodeIndex: currentEpisode,
-      mode: playbackMode,
-    });
-  }, [
-    partySession.role,
-    showPageProviderId,
-    episode,
-    showDetails?.title.english,
-    showDetails?.title.romaji,
-    showDetails?.title.native,
-    showDetails?.anilistMediaId,
-    showProvider,
-    currentEpisode,
-    playbackMode,
-    publishShow,
-  ]);
-
-  /**
-   * Host: hold playback while a guest that is still loading cannot play.
-   *
-   * Bounded: if the guest's stream never resolves, the host must not be stuck
-   * paused forever — it plays on and the guest catches up by drift correction.
-   */
-  useEffect(() => {
-    if (partySession.role !== "host") return;
-    if (!partySession.guestConnected) return;
-    const video = videoRef.current;
-    if (!video) return;
-
-    if (partySession.guestReady) {
-      if (video.paused) void video.play().catch(() => undefined);
-      return;
-    }
-    if (partySession.guestBuffering) return; // transient: let the guest recover
-    if (!video.paused) video.pause();
-
-    const id = setTimeout(() => {
-      const el = videoRef.current;
-      if (el?.paused) void el.play().catch(() => undefined);
-    }, 15000);
-    return () => clearTimeout(id);
-  }, [
-    partySession.role,
-    partySession.guestConnected,
-    partySession.guestReady,
-    partySession.guestBuffering,
-  ]);
+    if (party.role !== "host" || !loadedStream) return;
+    publishShow({ ...loadedStream, title: partyTitle, anilistMediaId: partyMediaId });
+  }, [party.role, loadedStream, partyTitle, partyMediaId, publishShow]);
 
   const lastHistoryEntryRef = useRef<HistoryEntry | null>(null);
   /** Upstream stream URL currently being transcoded (for cancel-on-exit). */
@@ -478,6 +430,14 @@ export function WatchPage() {
   /** Last known position when playback failed (for manual retry after overlay). */
   const lastPlaybackTimeRef = useRef<number | null>(null);
   const autoReconnectAttemptRef = useRef(0);
+  /**
+   * Where the viewer is, in seconds. A stream that fails before it starts still says
+   * 0:00, so the position it was meant to resume from counts until it is applied.
+   */
+  const getPlaybackPosition = useCallback((): number => {
+    const played = videoRef.current?.currentTime ?? 0;
+    return played > 0 ? played : (resumeAfterLoadRef.current ?? 0);
+  }, []);
   const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Stream revision when load succeeded; in-memory entry is enriched after show details load. */
   const deferredHistoryUpsertRef = useRef<{ revision: number; ep: string } | null>(null);
@@ -702,15 +662,19 @@ export function WatchPage() {
           mode,
           targetProvider
         );
+        // Another episode was picked meanwhile: its subtitles, qualities and AniList
+        // entry must not be replaced by the ones of this one.
+        if (activeLoadTokenRef.current !== loadToken) return;
         if (anilistMediaId != null && Number.isInteger(anilistMediaId) && anilistMediaId > 0) {
           const prev = anilistListRef.current;
           if (prev?.mediaId !== anilistMediaId) {
             anilistListRef.current = { mediaId: anilistMediaId };
           }
         }
-        historyProviderRef.current =
-          targetProvider ?? (await window.streamProvider.getActiveProvider());
+        const provider = targetProvider ?? (await window.streamProvider.getActiveProvider());
         const base = await window.streamProvider.getStreamProxyBaseUrl();
+        if (activeLoadTokenRef.current !== loadToken) return;
+        historyProviderRef.current = provider;
         setSubtitleTracks(proxySubtitleTracks(base, referer, subtitles));
         const qualityOptions = qualities ?? [];
         const variant =
@@ -790,6 +754,12 @@ export function WatchPage() {
             : `${base}/stream?url=${encodeURIComponent(url)}&referer=${encodeURIComponent(referer)}`;
         if (activeLoadTokenRef.current !== loadToken) return;
         setPlayUrl(urlWithProxy);
+        setLoadedStream({
+          provider: historyProviderRef.current,
+          providerId: targetProviderId,
+          episodeIndex: Number(ep),
+          mode,
+        });
         setStreamRevision((r) => {
           const next = r + 1;
           deferredHistoryUpsertRef.current = { revision: next, ep };
@@ -853,7 +823,7 @@ export function WatchPage() {
           totalEpisodes: details.episodes ?? undefined,
         };
       } catch {
-        anilistListRef.current = { mediaId };
+        if (!cancelled) anilistListRef.current = { mediaId };
       }
     })();
 
@@ -1008,11 +978,7 @@ export function WatchPage() {
       return fromDetails;
     }
     const fromEpisode = Number(episode?.id);
-    if (
-      Number.isInteger(fromEpisode) &&
-      fromEpisode > 0 &&
-      episode?.id !== episode?.providerId
-    ) {
+    if (Number.isInteger(fromEpisode) && fromEpisode > 0 && episode?.id !== episode?.providerId) {
       return fromEpisode;
     }
     return null;
@@ -1064,6 +1030,7 @@ export function WatchPage() {
       return;
     }
 
+    const loadTokenBefore = activeLoadTokenRef.current;
     void (async () => {
       const resolved = await resolveShowOnProvider(
         historyProviderOverride,
@@ -1071,6 +1038,8 @@ export function WatchPage() {
         anilistMediaIdForLookup,
         episode.index
       );
+      // The lookup takes seconds; whatever was opened in the meantime wins.
+      if (activeLoadTokenRef.current !== loadTokenBefore) return;
       if (resolved) {
         resolvedProviderIdRef.current = resolved.providerId;
         setResolvedProviderId(resolved.providerId);
@@ -1156,6 +1125,7 @@ export function WatchPage() {
     if (recoveryAttemptRef.current === attemptKey) return;
     recoveryAttemptRef.current = attemptKey;
 
+    const loadTokenBefore = activeLoadTokenRef.current;
     void (async () => {
       const resolved = await resolveShowOnProvider(
         provider,
@@ -1163,6 +1133,8 @@ export function WatchPage() {
         anilistMediaIdForLookup,
         currentEpisode
       );
+      // The lookup takes seconds; whatever was opened in the meantime wins.
+      if (activeLoadTokenRef.current !== loadTokenBefore) return;
       // Same id the failing request already used: the title was never the
       // problem, so retrying with it would only fail again.
       if (!resolved || resolved.providerId === resolvedProviderIdRef.current) return;
@@ -1240,6 +1212,7 @@ export function WatchPage() {
       if (Number(ep) === currentEpisode && nextMode === playbackModeRef.current) return;
       setCurrentEpisode(Number(ep));
       anilistSyncedEpisodeRef.current = null;
+      lastPlaybackTimeRef.current = null;
       void (async () => {
         await syncHistoryProgress();
         await loadStream(ep, { mode: nextMode });
@@ -1248,11 +1221,14 @@ export function WatchPage() {
     [currentEpisode, loadStream, syncHistoryProgress]
   );
 
+  const isPartyGuest = party.role === "guest" && isPartyEpisode;
   const onSidebarSelect = useCallback(
     (index: number, mode: Episode["mode"]) => {
+      // The host picks the episode for everybody.
+      if (isPartyGuest) return;
       onEpisodeSelect(String(index), mode);
     },
-    [onEpisodeSelect]
+    [isPartyGuest, onEpisodeSelect]
   );
 
   /**
@@ -1274,8 +1250,7 @@ export function WatchPage() {
      * home page: the id is only resolvable by the host that issued it, and the
      * configured default may differ from the one this episode came from.
      */
-    const provider =
-      showProviderRef.current ?? historyProviderRef.current ?? undefined;
+    const provider = showProviderRef.current ?? historyProviderRef.current ?? undefined;
     navigate(`/show/${encodeURIComponent(showPageProviderId)}?${params.toString()}`, {
       state: provider ? { provider } : undefined,
     });
@@ -1362,15 +1337,12 @@ export function WatchPage() {
     if (!Number.isFinite(currentEpisode)) return;
     clearReconnectTimeout();
     autoReconnectAttemptRef.current = 0;
-    const el = videoRef.current;
-    const fromVideo =
-      el && !Number.isNaN(el.currentTime) && el.currentTime > 0 ? el.currentTime : null;
-    const resumeFrom = fromVideo ?? lastPlaybackTimeRef.current ?? undefined;
+    const resumeFrom = getPlaybackPosition() || lastPlaybackTimeRef.current;
     setPlayUrl("");
     setPlaybackError(null);
     setError(null);
     void loadStream(currentEpisode.toString(), resumeFrom != null ? { resumeFrom } : undefined);
-  }, [clearReconnectTimeout, currentEpisode, loadStream]);
+  }, [clearReconnectTimeout, currentEpisode, getPlaybackPosition, loadStream]);
 
   /**
    * Switch to another host for the episode playing right now.
@@ -1396,7 +1368,8 @@ export function WatchPage() {
       void (async () => {
         setSwitchingProvider(true);
         setError(null);
-        const resumeFrom = videoRef.current?.currentTime ?? null;
+        const resumeFrom = getPlaybackPosition();
+        const loadTokenBefore = activeLoadTokenRef.current;
 
         try {
           if (showTitleCandidates.length === 0) {
@@ -1410,6 +1383,8 @@ export function WatchPage() {
             anilistMediaIdForLookup,
             currentEpisode
           );
+          // Another episode was picked during the lookup; keep that one.
+          if (activeLoadTokenRef.current !== loadTokenBefore) return;
           if (!resolved) {
             setError(
               `This show is not available on the selected host. Try another one from the Host menu.`
@@ -1426,7 +1401,7 @@ export function WatchPage() {
 
           await loadStream(String(currentEpisode), {
             mode: playbackModeRef.current,
-            resumeFrom: resumeFrom != null && resumeFrom > 0 ? resumeFrom : null,
+            resumeFrom,
             providerId: resolved.providerId,
             provider: nextProvider,
           });
@@ -1440,6 +1415,7 @@ export function WatchPage() {
     [
       currentEpisode,
       anilistMediaIdForLookup,
+      getPlaybackPosition,
       loadStream,
       resolveShowOnProvider,
       showTitleCandidates,
@@ -1457,7 +1433,7 @@ export function WatchPage() {
       mediaErrorCode: mediaError?.code ?? null,
       mediaErrorMessage: mediaError?.message ?? null,
     });
-    const t = el && !Number.isNaN(el.currentTime) && el.currentTime > 0 ? el.currentTime : 0;
+    const t = getPlaybackPosition();
     lastPlaybackTimeRef.current = t > 0 ? t : lastPlaybackTimeRef.current;
 
     const ep = currentEpisode;
@@ -1488,12 +1464,25 @@ export function WatchPage() {
     setPlaybackError(
       "Stream interrupted (e.g. network lost or server error). Reconnect automatically failed; try again or check your connection."
     );
-  }, [clearReconnectTimeout, currentEpisode, loadStream]);
+  }, [clearReconnectTimeout, currentEpisode, getPlaybackPosition, loadStream]);
 
-  useEffect(() => {
+  /*
+   * A layout effect, because its cleanup still finds the video. By the time a normal
+   * effect is cleaned up React has cleared the ref, and leaving the player while it
+   * plays would lose the position.
+   */
+  useLayoutEffect(() => {
     return () => {
       void syncHistoryProgress({ sync: true });
     };
+  }, [syncHistoryProgress]);
+
+  // So a crash or a power cut costs seconds, not the whole episode.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (videoRef.current && !videoRef.current.paused) void syncHistoryProgress();
+    }, HISTORY_SAVE_INTERVAL_MS);
+    return () => clearInterval(timer);
   }, [syncHistoryProgress]);
 
   useEffect(() => {
@@ -1566,7 +1555,7 @@ export function WatchPage() {
     <div className="flex h-full min-h-0 w-full flex-1 flex-col lg:flex-row">
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Slim strip above the player; renders nothing when no party is active. */}
-        <PartyStatusBar driftMs={partyDriftMs} />
+        <PartyStatusBar driftMs={partyDriftMs} isPartyEpisode={isPartyEpisode} />
         <WatchVideoPlayerShell
           playUrl={playUrl}
           streamRevision={streamRevision}
@@ -1582,6 +1571,8 @@ export function WatchPage() {
           showError={showError}
           currentEpisode={currentEpisode}
           videoRef={videoRef}
+          isPartyEpisode={isPartyEpisode}
+          onPartyDrift={setPartyDriftMs}
           subtitleTracks={subtitleTracks}
           streamQualities={streamQualities}
           selectedQuality={selectedQuality}

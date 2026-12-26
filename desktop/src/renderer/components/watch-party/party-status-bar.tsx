@@ -2,31 +2,29 @@ import { LogOut, PartyPopper, Wifi, WifiOff } from "lucide-react";
 import React from "react";
 
 import { Button } from "@/renderer/components/ui/button";
+import { useWatchParty } from "@/renderer/features/watch-party/party-provider";
+import { formatRoomCode } from "@/renderer/features/watch-party/room-code";
 import { cn } from "@/renderer/lib/utils";
 
-import { useWatchParty } from "@/renderer/features/watch-party/party-provider";
+interface PartyStatusBarProps {
+  driftMs: number | null;
+  isPartyEpisode: boolean;
+}
 
-/**
- * Slim party strip above the player.
- *
- * Shown only while a session is active, and deliberately quiet: it reports who is
- * on the other end and whether the link is healthy, and gets out of the way. The
- * guest is told plainly that it is not driving, because the player's own controls
- * still work locally and would otherwise look broken when a seek is undone by the
- * next heartbeat.
- */
-export function PartyStatusBar({ driftMs }: { driftMs?: number }) {
-  const { session, actions } = useWatchParty();
-
+/** Slim strip above the player: who is here, whether the link works, how to leave. */
+export function PartyStatusBar({ driftMs, isPartyEpisode }: PartyStatusBarProps) {
+  const { session, leave, openShow } = useWatchParty();
   if (session.role === null) return null;
 
   const isHost = session.role === "host";
-  const connected = session.status === "connected" && (isHost ? session.guestConnected : true);
-
-  const driftLabel =
-    !isHost && driftMs != null && Number.isFinite(driftMs)
-      ? `${driftMs > 0 ? "+" : ""}${Math.round(driftMs)} ms`
-      : null;
+  const isConnected = session.online && session.hostPresent;
+  /** The guests for the host, the host for a guest. */
+  const names = session.members
+    .filter((member) => member.isHost !== isHost)
+    .map((member) => member.name);
+  const buffering = session.started
+    ? session.members.filter((member) => member.status === "buffering")
+    : [];
 
   return (
     <div
@@ -37,50 +35,63 @@ export function PartyStatusBar({ driftMs }: { driftMs?: number }) {
         <PartyPopper className="h-3.5 w-3.5" />
         Watch party
       </span>
-      <span className="text-muted-foreground">{isHost ? "Host" : "Guest"}</span>
-
       <span
         className={cn(
-          "flex items-center gap-1",
-          connected ? "text-accent-glow" : "text-muted-foreground"
+          "flex min-w-0 items-center gap-1.5",
+          isConnected ? "text-accent-glow" : "text-muted-foreground"
         )}
       >
-        {connected ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
-        {connected
-          ? session.peerName
-            ? `with ${session.peerName}`
-            : "connected"
-          : session.status === "connecting"
-            ? "connecting…"
+        {isConnected ? (
+          <Wifi className="h-3.5 w-3.5 shrink-0" />
+        ) : (
+          <WifiOff className="h-3.5 w-3.5 shrink-0" />
+        )}
+        <span className="truncate">
+          {!isConnected
+            ? isHost || !session.online
+              ? "Connecting…"
+              : "The host is not answering. You have the controls until they are back."
             : isHost
-              ? "waiting for a guest"
-              : "waiting for the host"}
+              ? names.length > 0
+                ? `with ${names.join(", ")}`
+                : "nobody else yet"
+              : `${names[0] ?? "The host"} controls the player`}
+        </span>
       </span>
-
-      {isHost && session.latencyMs != null ? (
-        <span className="text-muted-foreground" data-party-bar-latency={session.latencyMs}>
-          {session.latencyMs} ms
+      {session.code ? (
+        <span className="whitespace-nowrap text-muted-foreground">
+          Code <span className="tabular-nums text-foreground">{formatRoomCode(session.code)}</span>
         </span>
       ) : null}
-
-      {driftLabel ? (
-        <span className="text-muted-foreground" data-party-bar-drift={Math.round(driftMs ?? 0)}>
-          drift {driftLabel}
+      {buffering.length > 0 ? (
+        <span className="truncate text-muted-foreground">
+          {buffering.map((member) => member.name).join(", ")} buffering
+        </span>
+      ) : null}
+      {!isHost && isPartyEpisode && driftMs !== null ? (
+        <span
+          className="whitespace-nowrap tabular-nums text-muted-foreground"
+          title="Distance from the host's picture"
+          data-party-drift={driftMs}
+        >
+          {Math.abs(driftMs) >= 1000 ? "Catching up…" : `${driftMs > 0 ? "+" : ""}${driftMs} ms`}
         </span>
       ) : null}
 
       <span className="ml-auto flex items-center gap-2">
-        {!isHost ? (
-          <span className="text-muted-foreground">Only the host controls playback</span>
+        {!isHost && !isPartyEpisode && session.show ? (
+          <Button variant="ghost" size="sm" className="h-8 px-2" onClick={openShow}>
+            Back to the party
+          </Button>
         ) : null}
         <Button
           variant="ghost"
           size="sm"
           className="h-8 px-2"
           data-party-bar-leave
-          onClick={() => void actions.leave()}
+          onClick={() => void leave()}
         >
-          <LogOut className="mr-1 h-3 w-3" /> Leave
+          <LogOut /> {isHost ? "Close room" : "Leave"}
         </Button>
       </span>
     </div>
