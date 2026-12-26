@@ -1,13 +1,14 @@
-import { CalendarDays, Clock, Loader2, PlusCircle, RefreshCw, Sparkles, Tv } from "lucide-react";
-import React, { useCallback, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Loader2 } from "lucide-react";
+import React, { useMemo } from "react";
 
-import { Badge } from "@/renderer/components/ui/badge";
+import { HoverOverlay } from "@/renderer/components/koma/hover-overlay";
+import { PAGE_CLASS, PageHeader } from "@/renderer/components/page-header";
+import { SectionHeading } from "@/renderer/components/section-heading";
 import { Button } from "@/renderer/components/ui/button";
 import { Card } from "@/renderer/components/ui/card";
-import { PageHeader } from "@/renderer/components/page-header";
-import { resolveProviderForAniListMedia } from "@/renderer/lib/anilist-helpers";
+import { useOpenAniListShow } from "@/renderer/hooks/use-open-anilist-show";
 import { useUpcomingSeasons } from "@/renderer/hooks/use-upcoming-seasons";
+import { cn } from "@/renderer/lib/utils";
 import type {
   AiringShow,
   AutoAddResult,
@@ -37,7 +38,6 @@ const MONTH_LABELS = [
   "December",
 ];
 
-/** Weekday order used for the Ongoing section, starting from today. */
 const WEEKDAY_NAMES = [
   "Sunday",
   "Monday",
@@ -101,7 +101,10 @@ function formatAiringTime(airingAtMs: number | null): string | null {
   if (airingAtMs == null) return null;
   const date = new Date(airingAtMs);
   if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  return date.toLocaleTimeString(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 /**
@@ -120,162 +123,122 @@ function formatCountdown(timeUntilAiring: number | null): string | null {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Cards                                                                      */
+/* Items                                                                      */
 /* -------------------------------------------------------------------------- */
 
-function Cover({ src, className }: { src: string | null; className?: string }) {
-  return (
-    <div className={`relative shrink-0 overflow-hidden rounded-lg bg-muted ${className ?? ""}`}>
-      {src ? (
-        <img
-          src={src}
-          alt=""
-          draggable={false}
-          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-        />
-      ) : null}
-    </div>
-  );
+interface ShowItemProps {
+  title: string;
+  coverImage: string | null;
+  /** Leading line in the title face: a clock time or a premiere date. */
+  lead: string;
+  /** Lead of an exact time is set larger than one of a vague date. */
+  large?: boolean;
+  detail?: string | null;
+  note?: string | null;
+  loading: boolean;
+  onOpen: () => void;
 }
 
-function AiringCard({ show, index }: { show: AiringShow; index: number }) {
-  const time = formatAiringTime(show.airingAtMs);
-  const countdown = formatCountdown(show.timeUntilAiring);
-
+/** One show of the schedule. Opens the in-app series page. */
+function ShowItem({
+  title,
+  coverImage,
+  lead,
+  large = false,
+  detail,
+  note,
+  loading,
+  onOpen,
+}: ShowItemProps) {
   return (
-    <Card
-      interactive
-      padding="none"
-      className="oa-stagger group flex gap-3 p-3"
-      style={{ "--oa-i": index } as React.CSSProperties}
+    <button
+      type="button"
+      aria-label={`Open ${title}`}
+      aria-busy={loading ? true : undefined}
+      onClick={() => {
+        if (!loading) onOpen();
+      }}
+      className={cn(
+        "group flex min-w-0 gap-[18px] rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background",
+        loading && "cursor-progress opacity-60"
+      )}
     >
-      <Cover src={show.coverImage} className="h-24 w-16" />
-
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <h3 className="min-w-0 text-sm font-semibold leading-snug line-clamp-2">{show.title}</h3>
-
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-          {time ? (
-            <span className="flex items-center gap-1 font-medium text-foreground/90">
-              <Clock className="h-3 w-3 shrink-0" />
-              {time}
-            </span>
-          ) : null}
-          {countdown ? <span className="text-accent-glow">{countdown}</span> : null}
-        </p>
-
-        <p className="text-xs text-muted-foreground">
-          {show.nextEpisode != null ? (
-            <>
-              Episode <span className="text-foreground/80">{show.nextEpisode}</span>
-              {show.totalEpisodes ? <span className="opacity-60"> / {show.totalEpisodes}</span> : null}
-            </>
-          ) : (
-            "Next episode to be announced"
-          )}
-        </p>
-
-        {show.isOnList === false ? (
-          <Badge variant="secondary" className="w-fit text-[10px]">
-            New season
-          </Badge>
-        ) : !show.isBeingWatched ? (
-          <Badge variant="secondary" className="w-fit text-[10px]">
-            On your list
-          </Badge>
+      <span className="relative block h-32 w-[84px] shrink-0 overflow-hidden bg-muted">
+        {coverImage ? (
+          <img
+            src={coverImage}
+            alt=""
+            draggable={false}
+            loading="lazy"
+            className="oa-zoom h-full w-full object-cover"
+          />
         ) : null}
-      </div>
-    </Card>
+        <HoverOverlay action="open" compact />
+      </span>
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className={cn("font-display leading-[1.15]", large ? "text-[28px]" : "text-xl")}>
+          {lead}
+        </span>
+        <strong className="line-clamp-2 text-base font-bold leading-snug transition-colors duration-150 group-hover:text-accent-glow">
+          {title}
+        </strong>
+        {detail ? <span className="text-sm text-muted-foreground">{detail}</span> : null}
+        {note ? <span className="text-sm text-accent-glow">{note}</span> : null}
+      </span>
+    </button>
   );
 }
 
-function UpcomingCard({ season, index }: { season: UpcomingSeason; index: number }) {
-  const premiere = formatPremiere(season);
-  const relative = relativePremiere(season);
-
-  return (
-    <Card
-      interactive
-      padding="none"
-      className="oa-stagger group flex gap-3 p-3"
-      style={{ "--oa-i": index } as React.CSSProperties}
-    >
-      <Cover src={season.coverImage} className="h-24 w-16" />
-
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <h3 className="min-w-0 text-sm font-semibold leading-snug line-clamp-2">
-          {season.title}
-        </h3>
-
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1">
-            <CalendarDays className="h-3 w-3 shrink-0" />
-            {premiere}
-          </span>
-          {relative ? <span className="text-accent-glow">{relative}</span> : null}
-        </p>
-
-        <p className="truncate text-xs text-muted-foreground">
-          From <span className="text-foreground/80">{season.source.title}</span>
-        </p>
-      </div>
-    </Card>
-  );
+function airingDetail(show: AiringShow): string {
+  if (show.nextEpisode == null) return "Next episode to be announced";
+  const episode = `Episode ${show.nextEpisode}${show.totalEpisodes ? ` of ${show.totalEpisodes}` : ""}`;
+  if (show.isOnList === false) return `${episode}, new season`;
+  if (!show.isBeingWatched) return `${episode}, not started yet`;
+  return episode;
 }
 
 /* -------------------------------------------------------------------------- */
 /* Sections                                                                   */
 /* -------------------------------------------------------------------------- */
 
+type AiringDay = {
+  key: number;
+  label: string;
+  date: string;
+  shows: AiringShow[];
+};
+
 /**
- * Group airing shows by local weekday, ordered starting from today.
+ * Group airing shows by the local calendar day of their next episode, soonest first.
  *
- * Starting at today rather than Monday is what makes the section useful: what
- * airs later today is the thing a viewer actually cares about first.
+ * By date rather than by weekday: a show that airs again in exactly a week shares
+ * today's weekday, and used to be listed under "Today".
  */
-function groupAiringByWeekday(shows: AiringShow[]) {
-  const today = new Date().getDay();
-  const order = Array.from({ length: 7 }, (_, i) => (today + i) % 7);
+function groupAiringByDay(shows: AiringShow[]): AiringDay[] {
+  const today = new Date().setHours(0, 0, 0, 0);
+  const byDay = new Map<number, AiringShow[]>();
 
-  return order
-    .map((weekdayIndex) => ({
-      weekdayIndex,
-      label:
-        weekdayIndex === today
-          ? "Today"
-          : weekdayIndex === (today + 1) % 7
-            ? "Tomorrow"
-            : WEEKDAY_NAMES[weekdayIndex],
-      shows: shows.filter((show) => show.weekdayIndex === weekdayIndex),
-    }))
-    .filter((group) => group.shows.length > 0);
-}
+  for (const show of shows) {
+    if (show.airingAtMs == null) continue;
+    // An episode that has just aired still belongs to the day it aired on.
+    const day = new Date(show.airingAtMs).setHours(0, 0, 0, 0);
+    byDay.set(day, [...(byDay.get(day) ?? []), show]);
+  }
 
-function SectionHeading({
-  icon,
-  title,
-  count,
-  description,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  count: number;
-  description: string;
-}) {
-  return (
-    <div className="flex items-start gap-3">
-      <span className="mt-0.5 text-accent-glow">{icon}</span>
-      <div className="space-y-0.5">
-        <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-          {title}
-          <Badge variant="secondary" className="text-[10px]">
-            {count}
-          </Badge>
-        </h2>
-        <p className="text-sm text-muted-foreground">{description}</p>
-      </div>
-    </div>
-  );
+  return [...byDay.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([day, dayShows]) => {
+      const date = new Date(day);
+      // Rounded, because a day that changes the clocks is not 24 hours long.
+      const daysAway = Math.round((day - today) / 86_400_000);
+      return {
+        key: day,
+        label:
+          daysAway === 0 ? "Today" : daysAway === 1 ? "Tomorrow" : WEEKDAY_NAMES[date.getDay()],
+        date: `${date.getDate()} ${MONTH_LABELS[date.getMonth()]}`,
+        shows: dayShows.sort((a, b) => (a.airingAtMs ?? 0) - (b.airingAtMs ?? 0)),
+      };
+    });
 }
 
 /* -------------------------------------------------------------------------- */
@@ -284,78 +247,29 @@ function SectionHeading({
 
 export function FollowingPage() {
   const { result, loading, refresh, autoAdd } = useUpcomingSeasons();
-  const navigate = useNavigate();
-  const [navigatingId, setNavigatingId] = useState<number | null>(null);
-  const [openError, setOpenError] = useState<string | null>(null);
-
-  /**
-   * Open a show's in-app detail page.
-   *
-   * The ids on this page are AniList media ids, but `/show/:id` also needs a
-   * provider slug or `useShowDetails` bails out without fetching anything, so
-   * the slug has to be resolved first — the same two-step `bookmarks-page.tsx`
-   * performs. If no source can be found the previous behaviour (opening the
-   * AniList page in the browser) is offered as a fallback, so a card is never a
-   * dead end.
-   */
-  const openShow = useCallback(
-    (mediaId: number, title: string) => {
-      void (async () => {
-        setNavigatingId(mediaId);
-        setOpenError(null);
-        try {
-          const resolved = await resolveShowSource(mediaId, title);
-          if (!resolved) {
-            setOpenError(
-              `No stream source found for "${title}". Opening it on AniList instead.`
-            );
-            openOnAniList(mediaId);
-            return;
-          }
-          navigate(`/show/${mediaId}?providerId=${encodeURIComponent(resolved.providerId)}`);
-        } catch (err: unknown) {
-          setOpenError(
-            err instanceof Error ? err.message : `Could not open "${title}".`
-          );
-        } finally {
-          setNavigatingId(null);
-        }
-      })();
-    },
-    [navigate]
-  );
+  const { openShow, navigatingId, openError } = useOpenAniListShow();
 
   return (
-    <div className="oa-page-enter w-full max-w-[1600px] mx-auto flex flex-col gap-8 p-6 md:p-8">
+    <div className={cn(PAGE_CLASS, "gap-[34px]")}>
       <PageHeader
         title="Following"
-        description="What is airing now and what is coming next, from your AniList list."
+        description="What is airing and what is coming next, from your AniList list."
         action={
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={refresh}
-            disabled={loading}
-          >
-            {loading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <RefreshCw className="h-4 w-4" />
-            )}
+          <Button type="button" variant="outline" onClick={refresh} disabled={loading}>
+            {loading ? <Loader2 className="animate-spin" /> : null}
             Refresh
           </Button>
         }
       />
 
       {openError ? (
-        <p className="text-sm text-destructive" role="alert">
+        <p className="text-destructive" role="alert">
           {openError}
         </p>
       ) : null}
 
       {loading && !result ? (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <div className="flex items-center gap-2 text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
           Checking your list…
         </div>
@@ -374,32 +288,6 @@ export function FollowingPage() {
   );
 }
 
-/** Open the AniList page in the browser — the fallback when no source resolves. */
-function openOnAniList(mediaId: number) {
-  const url = `https://anilist.co/anime/${mediaId}`;
-  if (window.urlOpener) {
-    void window.urlOpener.openUrl(url);
-  } else {
-    window.open(url, "_blank", "noopener,noreferrer");
-  }
-}
-
-/**
- * Resolve a provider slug for an AniList media id.
- *
- * Delegates to the shared resolver so this page and `bookmarks-page.tsx` agree
- * on what counts as a match. The local season-stripping heuristics that used to
- * live here are subsumed by `buildShowSearchQueries`, and the previous
- * "accept the top result" fallback is gone: it opened the wrong show whenever the
- * catalogue ranked a different season first.
- */
-async function resolveShowSource(
-  mediaId: number,
-  title: string
-): Promise<{ providerId: string } | null> {
-  return resolveProviderForAniListMedia({ id: mediaId, title: { userPreferred: title } });
-}
-
 /**
  * Reports the outcome of an automatic sequel-tracking pass.
  *
@@ -411,39 +299,37 @@ function AutoAddNotice({ autoAdd }: { autoAdd: AutoAddResult | null }) {
   if (autoAdd.added.length === 0 && !autoAdd.error) return null;
 
   return (
-    <Card padding="sm" variant="muted" className="flex flex-col gap-2">
-      <div className="flex items-center gap-2 text-sm">
-        <PlusCircle className="h-4 w-4 shrink-0 text-accent-glow" />
-        <span>
+    <div className="flex items-start gap-3.5">
+      <span aria-hidden="true" className="oa-mark mt-0.5 shrink-0" />
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <p>
           {autoAdd.added.length === 0
             ? "Automatic season tracking could not run."
             : autoAdd.added.length === 1
               ? "Added 1 new season to your AniList list as Planning."
               : `Added ${autoAdd.added.length} new seasons to your AniList list as Planning.`}
-        </span>
-      </div>
-
-      {autoAdd.added.length > 0 ? (
-        <ul className="flex flex-col gap-1 pl-6 text-xs text-muted-foreground">
-          {autoAdd.added.slice(0, 5).map((item) => (
-            <li key={item.mediaId} className="truncate">
-              {item.title} <span className="opacity-70">— from {item.fromTitle}</span>
-            </li>
-          ))}
-          {autoAdd.added.length > 5 ? (
-            <li className="opacity-70">and {autoAdd.added.length - 5} more…</li>
-          ) : null}
-        </ul>
-      ) : null}
-
-      {autoAdd.truncated ? (
-        <p className="pl-6 text-xs text-muted-foreground">
-          More sequels were found than the per-run limit allows; the rest will be added next time.
         </p>
-      ) : null}
 
-      {autoAdd.error ? <p className="pl-6 text-xs text-destructive">{autoAdd.error}</p> : null}
-    </Card>
+        {autoAdd.added.length > 0 ? (
+          <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
+            {autoAdd.added.slice(0, 5).map((item) => (
+              <li key={item.mediaId} className="truncate">
+                {item.title}, from {item.fromTitle}
+              </li>
+            ))}
+            {autoAdd.added.length > 5 ? <li>and {autoAdd.added.length - 5} more…</li> : null}
+          </ul>
+        ) : null}
+
+        {autoAdd.truncated ? (
+          <p className="text-sm text-muted-foreground">
+            More sequels were found than the per-run limit allows; the rest will be added next time.
+          </p>
+        ) : null}
+
+        {autoAdd.error ? <p className="text-sm text-destructive">{autoAdd.error}</p> : null}
+      </div>
+    </div>
   );
 }
 
@@ -459,7 +345,7 @@ function FollowingContent({
   onRefresh: () => void;
 }) {
   const groups = useMemo(
-    () => (result?.status === "ok" ? groupAiringByWeekday(result.airing) : []),
+    () => (result?.status === "ok" ? groupAiringByDay(result.airing) : []),
     [result]
   );
 
@@ -471,121 +357,59 @@ function FollowingContent({
 
   const hasAiring = result.airing.length > 0;
   const hasUpcoming = result.seasons.length > 0;
-  const todayIndex = new Date().getDay();
 
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-[60px]">
       {hasAiring ? (
-        <section className="flex flex-col gap-4">
-          <SectionHeading
-            icon={<Tv className="h-5 w-5" />}
-            title="Airing now"
-            count={result.airing.length}
-            description="Shows from your list with an episode scheduled, grouped by day in your local time."
-          />
-
-          <div className="flex flex-col gap-6">
-            {groups.map((group) => (
-              <div key={group.weekdayIndex} className="flex flex-col gap-3">
-                <h3
-                  className={
-                    group.weekdayIndex === todayIndex
-                      ? "text-sm font-semibold text-accent-glow"
-                      : "text-sm font-semibold text-muted-foreground"
-                  }
-                >
-                  {group.label}
-                </h3>
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                  {group.shows.map((show, index) => (
-                    <ClickableCard
-                      key={show.mediaId}
-                      mediaId={show.mediaId}
-                      title={show.title}
-                      onOpen={onOpen}
-                      loading={navigatingId === show.mediaId}
-                    >
-                      <AiringCard show={show} index={index} />
-                    </ClickableCard>
-                  ))}
-                </div>
+        <section aria-label="Airing now" className="flex flex-col gap-[34px]">
+          {groups.map((group) => (
+            <div
+              key={group.key}
+              className="grid gap-x-6 gap-y-5 border-t border-border pt-[26px] lg:grid-cols-[190px_minmax(0,1fr)]"
+            >
+              <div>
+                <h2 className="font-display text-2xl leading-tight">{group.label}</h2>
+                <span className="text-sm text-muted-foreground">{group.date}</span>
               </div>
-            ))}
-          </div>
+              <div className="grid grid-cols-2 gap-8">
+                {group.shows.map((show) => (
+                  <ShowItem
+                    key={show.mediaId}
+                    title={show.title}
+                    coverImage={show.coverImage}
+                    lead={formatAiringTime(show.airingAtMs) ?? "To be announced"}
+                    large
+                    detail={airingDetail(show)}
+                    note={formatCountdown(show.timeUntilAiring)}
+                    loading={navigatingId === show.mediaId}
+                    onOpen={() => onOpen(show.mediaId, show.title)}
+                  />
+                ))}
+              </div>
+            </div>
+          ))}
         </section>
       ) : null}
 
       {hasUpcoming ? (
-        <section className="flex flex-col gap-4">
-          <SectionHeading
-            icon={<CalendarDays className="h-5 w-5" />}
-            title="Upcoming seasons"
-            count={result.seasons.length}
-            description="Announced future seasons of shows you follow."
-          />
-
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {result.seasons.map((season, index) => (
-              <ClickableCard
+        <section className="flex flex-col gap-[26px]">
+          <SectionHeading title="Upcoming seasons" />
+          <div className="grid grid-cols-2 gap-8 xl:grid-cols-3">
+            {result.seasons.map((season) => (
+              <ShowItem
                 key={season.mediaId}
-                mediaId={season.mediaId}
                 title={season.title}
-                onOpen={onOpen}
+                coverImage={season.coverImage}
+                lead={formatPremiere(season)}
+                detail={`After ${season.source.title}`}
+                note={relativePremiere(season)}
                 loading={navigatingId === season.mediaId}
-              >
-                <UpcomingCard season={season} index={index} />
-              </ClickableCard>
+                onOpen={() => onOpen(season.mediaId, season.title)}
+              />
             ))}
           </div>
         </section>
       ) : null}
-    </div>
-  );
-}
-
-/**
- * Keyboard-accessible wrapper that opens a show in this app.
- *
- * The label deliberately says "Open" and not "on AniList": navigation now goes
- * to the in-app detail page, with the AniList page only as a fallback.
- */
-function ClickableCard({
-  mediaId,
-  title,
-  onOpen,
-  loading,
-  children,
-}: {
-  mediaId: number;
-  title: string;
-  onOpen: (mediaId: number, title: string) => void;
-  loading?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <div
-      role="button"
-      tabIndex={0}
-      aria-label={`Open ${title}`}
-      aria-busy={loading ? true : undefined}
-      onClick={() => {
-        if (loading) return;
-        onOpen(mediaId, title);
-      }}
-      onKeyDown={(event) => {
-        if (loading) return;
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onOpen(mediaId, title);
-        }
-      }}
-      className={
-        loading
-          ? "cursor-progress rounded-xl opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          : "cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      }
-    >
-      {children}
     </div>
   );
 }
@@ -624,15 +448,13 @@ function StateMessage({
   }
 
   return (
-    <Card className="flex flex-col items-center gap-3 py-10 text-center">
-      <Sparkles className="h-6 w-6 text-accent-glow" />
-      <div className="space-y-1">
-        <p className="text-sm font-medium">{title}</p>
-        <p className="mx-auto max-w-md text-sm text-muted-foreground">{description}</p>
+    <Card className="flex max-w-xl flex-col items-start gap-5 border-t border-border pt-[26px]">
+      <div className="flex flex-col gap-1.5">
+        <h2 className="font-display text-2xl leading-tight">{title}</h2>
+        <p className="text-muted-foreground">{description}</p>
       </div>
       {result.status !== "not-connected" ? (
-        <Button type="button" variant="outline" size="sm" onClick={onRefresh}>
-          <RefreshCw className="h-4 w-4" />
+        <Button type="button" variant="outline" onClick={onRefresh}>
           {result.status === "empty" ? "Check again" : "Retry"}
         </Button>
       ) : null}

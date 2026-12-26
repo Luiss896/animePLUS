@@ -10,7 +10,17 @@
  *
  * Order in this array is the order shown in the UI.
  */
-export const SHADER_PRESET_IDS = ["off", "mode-b", "mode-a", "mode-c", "mode-aa", "gan"] as const;
+export const SHADER_PRESET_IDS = [
+  "off",
+  "artcnn-smart",
+  "artcnn",
+  "artcnn-sharp",
+  "mode-b",
+  "mode-a",
+  "mode-c",
+  "mode-aa",
+  "mode-bb",
+] as const;
 
 export type ShaderPresetId = (typeof SHADER_PRESET_IDS)[number];
 
@@ -34,6 +44,25 @@ export const SHADER_PRESETS: Record<ShaderPresetId, ShaderPresetDefinition> = {
     label: "Shader off",
     description: "No processing. Lowest GPU use, no added artefacts.",
     enabled: false,
+  },
+  "artcnn-smart": {
+    id: "artcnn-smart",
+    label: "ArtCNN Smart",
+    description:
+      "Cleans up compression, sharpens drawn lines, leaves soft backgrounds as they are.",
+    enabled: true,
+  },
+  artcnn: {
+    id: "artcnn",
+    label: "ArtCNN",
+    description: "Anime upscaler that aims to keep the picture as drawn, without sharpening it.",
+    enabled: true,
+  },
+  "artcnn-sharp": {
+    id: "artcnn-sharp",
+    label: "ArtCNN Sharp",
+    description: "Same network, trained to also remove noise and sharpen.",
+    enabled: true,
   },
   "mode-b": {
     id: "mode-b",
@@ -59,13 +88,16 @@ export const SHADER_PRESETS: Record<ShaderPresetId, ShaderPresetDefinition> = {
     description: "Double restore + upscale. Needs a clean 1080p source to pay off.",
     enabled: true,
   },
-  gan: {
-    id: "gan",
-    label: "Anime4K GAN",
-    description: "Heaviest chain. Best detail on pristine sources, most GPU and artefacts.",
+  "mode-bb": {
+    id: "mode-bb",
+    label: "Anime4K B+B",
+    description: "Double soft restore + upscale. Heavier than B, gentler than A+A.",
     enabled: true,
   },
 };
+
+/** Line sharpening of ArtCNN Smart: 0 is none, the maximum starts to thicken lines. */
+export const SHADER_STRENGTH = { min: 0, max: 4, step: 0.25, default: 2 };
 
 /**
  * Default remains `off` on principle, but note the preset is never changed

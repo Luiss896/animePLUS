@@ -1,18 +1,9 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import {
-  Captions,
-  Check,
-  ChevronRight,
-  LayoutGrid,
-  List,
-  Loader2,
-  Mic,
-  Play,
-  Search,
-} from "lucide-react";
+import { Check, ChevronRight, LayoutGrid, List, Search, X } from "lucide-react";
 import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { Badge } from "@/renderer/components/ui/badge";
+import { HoverOverlay } from "@/renderer/components/koma/hover-overlay";
+import { WindowControls } from "@/renderer/components/koma/window-controls";
 import { Button } from "@/renderer/components/ui/button";
 import { Input } from "@/renderer/components/ui/input";
 import { Skeleton } from "@/renderer/components/ui/skeleton";
@@ -23,6 +14,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/renderer/components/ui/tooltip";
+import { useOs } from "@/renderer/hooks/use-os";
 import type {
   EpisodesState,
   RichEpisode,
@@ -44,16 +36,13 @@ export type WatchSidebarEpisode = {
   watched: boolean;
 };
 
-const cardHoverClass =
-  "transition-all hover:border-accent-glow/80 hover:shadow-[0_0_0_1px_hsl(var(--accent-glow)/0.7)] focus-visible:border-accent-glow/80 focus-visible:shadow-[0_0_0_1px_hsl(var(--accent-glow)/0.7)]";
-
-const currentCardClass = "border-accent-glow/80 shadow-[0_0_0_1px_hsl(var(--accent-glow)/0.7)]";
-
-const SCROLL_PADDING = 16;
-const ROW_GAP = 8;
-const LIST_ROW_SIZE = 80;
+const SCROLL_PADDING = 14;
+const ROW_GAP = 4;
+const LIST_ROW_SIZE = 90;
 const GRID_COLS = 5;
-const GRID_FALLBACK_WIDTH = 352;
+/** Side padding of the panel, `px-6` in the markup below. */
+const PANEL_PADDING_X = 24;
+const GRID_FALLBACK_WIDTH = 348;
 const LIST_OVERSCAN = 10;
 const GRID_OVERSCAN = 6;
 
@@ -69,7 +58,7 @@ function indexesFromState(state: EpisodesState): number[] {
 
 function gridTileSize(containerWidth: number): number {
   const width = containerWidth > 0 ? containerWidth : GRID_FALLBACK_WIDTH;
-  const inner = Math.max(width - SCROLL_PADDING * 2, GRID_COLS * 24);
+  const inner = Math.max(width - PANEL_PADDING_X * 2, GRID_COLS * 24);
   return (inner - ROW_GAP * (GRID_COLS - 1)) / GRID_COLS;
 }
 
@@ -125,62 +114,28 @@ function resolvePlayMode(
   return item.hasSub ? "sub" : "dub";
 }
 
-function ClosedCaptionIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden
-    >
-      <path d="M10 9.17a3 3 0 1 0 0 5.66" />
-      <path d="M17 9.17a3 3 0 1 0 0 5.66" />
-      <rect x="2" y="5" width="20" height="14" rx="2" />
-    </svg>
-  );
-}
-
-function ModeBadge({
+/** "Sub" / "Dub" under the title: plays that version of the episode. */
+function ModeButton({
   mode,
   active,
-  available,
   onClick,
 }: {
   mode: StreamMode;
   active: boolean;
-  available: boolean;
   onClick: () => void;
 }) {
-  if (!available) return null;
-
   return (
     <button
       type="button"
-      onClick={(event) => {
-        event.stopPropagation();
-        onClick();
-      }}
-      className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      onClick={onClick}
       aria-label={`Play ${mode === "sub" ? "subbed" : "dubbed"}`}
+      aria-pressed={active}
+      className={cn(
+        "rounded text-[13px] capitalize underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:text-foreground focus-visible:underline",
+        active ? "text-accent-glow" : "text-muted-foreground"
+      )}
     >
-      <Badge
-        variant={active ? "default" : "secondary"}
-        className="cursor-pointer gap-1 px-2 py-0 text-[10px] uppercase tracking-wide"
-      >
-        {mode === "sub" ? (
-          <ClosedCaptionIcon className="h-3 w-3 shrink-0" />
-        ) : (
-          <Mic className="h-3 w-3 shrink-0" />
-        )}
-        {mode}
-      </Badge>
+      {mode}
     </button>
   );
 }
@@ -204,25 +159,26 @@ const EpisodeListRow = memo(function EpisodeListRow({
   const title = item.title?.trim() || `Episode ${item.index}`;
   /*
    * Only shown for episodes that are *not* the one playing. The playing episode
-   * carries the play indicator, and stacking two markers on the same row reads as
-   * a contradiction rather than as extra information.
+   * says so in words, and stacking two markers on the same row reads as a
+   * contradiction rather than as extra information.
    */
   const showWatched = item.watched && !isCurrent;
 
   return (
     <div
-      className={cn(
-        "flex h-full w-full items-stretch gap-3 rounded-xl border-2 border-border p-1.5",
-        cardHoverClass,
-        isCurrent && currentCardClass
-      )}
+      className="oa-row group flex h-full w-full items-center gap-3.5"
       {...(item.watched ? { "data-episode-watched": "true" } : {})}
     >
+      {/*
+        The picture repeats the action of the title next to it, so it is left out
+        of the tab order: one stop per episode instead of two.
+      */}
       <button
         type="button"
+        tabIndex={-1}
+        aria-hidden="true"
         onClick={() => onSelectEpisode(item.index, mode)}
-        aria-current={isCurrent ? "true" : undefined}
-        className="relative h-full w-auto shrink-0 aspect-video overflow-hidden rounded-lg bg-muted focus-visible:outline-none"
+        className="oa-cut relative h-[74px] w-[132px] shrink-0 bg-muted [--cut:11px]"
       >
         {item.thumbnail ? (
           <img
@@ -231,67 +187,56 @@ const EpisodeListRow = memo(function EpisodeListRow({
             draggable={false}
             loading="lazy"
             decoding="async"
-            className="h-full w-full object-cover"
+            className={cn("oa-zoom h-full w-full object-cover", showWatched && "oa-seen")}
           />
-        ) : (
-          <div className="h-full w-full bg-muted" />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
-        {isCurrent ? (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm">
-              {selecting ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Play className="h-3.5 w-3.5 fill-current" />
-              )}
-            </span>
-          </div>
-        ) : showWatched ? (
-          /*
-           * Dim the still as well as badging it: at sidebar size a small check is
-           * easy to miss, and the desaturation is what makes a run of watched
-           * episodes readable at a glance.
-           */
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm">
-              <Check className="h-3.5 w-3.5" strokeWidth={3} />
-            </span>
-          </div>
         ) : null}
+        {isCurrent ? null : <HoverOverlay action="play" compact />}
       </button>
-      <div className="flex min-w-0 flex-1 flex-col items-start">
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
         <button
           type="button"
           onClick={() => onSelectEpisode(item.index, mode)}
-          className="w-full text-left focus-visible:outline-none"
+          aria-current={isCurrent ? "true" : undefined}
+          title={title}
+          className="w-full text-left underline-offset-4 outline-none focus-visible:underline"
         >
-          <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-            EP {String(item.index).padStart(2, "0")}
+          <span
+            className={cn(
+              "flex items-center gap-2 font-display text-xl leading-tight transition-colors duration-150 group-hover:text-accent-glow",
+              isCurrent && "text-accent-glow"
+            )}
+          >
+            {item.index}
             {showWatched ? (
-              <span className="rounded bg-emerald-500/15 px-1 py-px text-[10px] font-semibold normal-case tracking-normal text-emerald-500">
+              <span className="inline-flex items-center gap-1 font-sans text-[13px] font-bold text-accent-glow">
+                <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
                 Watched
               </span>
             ) : null}
-          </p>
-          <p className="line-clamp-1 text-sm font-semibold" title={title}>
-            {title}
-          </p>
+          </span>
+          <strong className="line-clamp-2 text-sm font-bold leading-snug">{title}</strong>
         </button>
-        <div className="mt-1 flex flex-row items-center gap-1">
-          <ModeBadge
-            mode="sub"
-            available={item.hasSub}
-            active={isCurrent && currentMode === "sub"}
-            onClick={() => onSelectEpisode(item.index, "sub")}
-          />
-          <ModeBadge
-            mode="dub"
-            available={item.hasDub}
-            active={isCurrent && currentMode === "dub"}
-            onClick={() => onSelectEpisode(item.index, "dub")}
-          />
-        </div>
+        {isCurrent && selecting ? (
+          <span className="text-[13px] text-accent-glow">Loading…</span>
+        ) : (
+          <span className="flex items-center gap-3">
+            {item.hasSub ? (
+              <ModeButton
+                mode="sub"
+                active={isCurrent && currentMode === "sub"}
+                onClick={() => onSelectEpisode(item.index, "sub")}
+              />
+            ) : null}
+            {item.hasDub ? (
+              <ModeButton
+                mode="dub"
+                active={isCurrent && currentMode === "dub"}
+                onClick={() => onSelectEpisode(item.index, "dub")}
+              />
+            ) : null}
+            {isCurrent ? <span className="text-[13px] text-accent-glow">Now playing</span> : null}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -311,29 +256,28 @@ const EpisodeGridCell = memo(function EpisodeGridCell({
   onSelectEpisode: (episode: number, mode: StreamMode) => void;
 }) {
   const mode = resolvePlayMode(item, filter, currentMode);
-  // The playing cell already carries the selection colour; a check on top of it
-  // would be unreadable.
   const showWatched = item.watched && !isCurrent;
   return (
     <button
       type="button"
       onClick={() => onSelectEpisode(item.index, mode)}
       aria-current={isCurrent ? "true" : undefined}
-      aria-label={
-        showWatched ? `Episode ${item.index}, watched` : `Episode ${item.index}`
-      }
+      aria-label={showWatched ? `Episode ${item.index}, watched` : `Episode ${item.index}`}
       {...(item.watched ? { "data-episode-watched": "true" } : {})}
       className={cn(
-        "relative h-full w-full rounded-lg border-2 border-border text-sm font-medium tabular-nums text-muted-foreground focus-visible:outline-none",
-        cardHoverClass,
-        isCurrent && cn(currentCardClass, "bg-primary text-primary-foreground")
+        "oa-slant h-full w-full font-display text-[17px] tabular-nums outline-none focus-visible:underline focus-visible:underline-offset-4",
+        isCurrent
+          ? "text-white"
+          : "[--oa-slant-fill-hover:hsl(var(--accent))] [--oa-slant-fill:hsl(var(--muted))]",
+        showWatched && "text-muted-foreground"
       )}
     >
       {item.index}
       {showWatched ? (
-        <span className="pointer-events-none absolute -right-1 -top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm">
-          <Check className="h-2.5 w-2.5" strokeWidth={3} />
-        </span>
+        <Check
+          aria-hidden="true"
+          className="pointer-events-none absolute right-1.5 top-1 h-3 w-3 text-accent-glow"
+        />
       ) : null}
     </button>
   );
@@ -370,7 +314,9 @@ export function WatchEpisodeSidebar({
   const [filter, setFilter] = useState<ModeFilter>("all");
   const [query, setQuery] = useState("");
   const [scrollWidth, setScrollWidth] = useState(0);
+  const [searchOpen, setSearchOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const isWindows = useOs() === "win32";
 
   const showModeFilter = useMemo(() => {
     let hasSub = false;
@@ -453,17 +399,31 @@ export function WatchEpisodeSidebar({
       listVirtualizer.scrollToIndex(currentItemIndex, { align: "auto" });
       return;
     }
-    gridVirtualizer.scrollToIndex(Math.floor(currentItemIndex / GRID_COLS), { align: "auto" });
+    gridVirtualizer.scrollToIndex(Math.floor(currentItemIndex / GRID_COLS), {
+      align: "auto",
+    });
   }, [currentItemIndex, isList, listVirtualizer, gridVirtualizer]);
 
   return (
     <TooltipProvider delayDuration={200}>
-      <aside className="flex h-[min(42vh,28rem)] min-h-0 w-full shrink-0 flex-col border-t border-border bg-background lg:h-full lg:w-[22rem] lg:border-l lg:border-t-0">
-        <div className="flex shrink-0 flex-col gap-3 border-b border-border p-4">
+      <aside
+        aria-label="Episodes"
+        className="relative flex h-[min(42vh,28rem)] min-h-0 w-full shrink-0 flex-col bg-background lg:h-full lg:w-[348px]"
+      >
+        {/*
+          The player has no title bar, so this strip is where the window is dragged
+          and closed. In a narrow window the panel moves under the video and the
+          buttons go to the window's corner instead.
+        */}
+        <div className="draglayer hidden h-12 shrink-0 lg:block" />
+        {isWindows ? (
+          <WindowControls className="fixed right-2.5 top-2 z-30 max-lg:text-white" />
+        ) : null}
+
+        <div className="flex shrink-0 flex-col gap-1 px-6 max-lg:pt-4">
           {/*
             Series link. The sidebar lists episodes, so the show itself had no way
             back to its own page from the player; this makes the name the way out.
-            A real <button> is safe here (the header is not inside another button).
           */}
           {showName ? (
             onOpenShow ? (
@@ -472,57 +432,62 @@ export function WatchEpisodeSidebar({
                 onClick={onOpenShow}
                 data-show-page-link="true"
                 title={`Open the series page for ${showName}`}
-                className="group/show -mb-1 flex w-full items-center gap-1 text-left text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:text-foreground focus-visible:underline focus-visible:outline-none"
+                className="flex w-full items-center gap-1 text-left text-sm text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:text-foreground focus-visible:underline"
               >
                 <span className="line-clamp-1">{showName}</span>
-                <ChevronRight className="h-3 w-3 shrink-0 transition-transform group-hover/show:translate-x-0.5" />
+                <ChevronRight className="h-3.5 w-3.5 shrink-0" />
               </button>
             ) : (
-              <p className="line-clamp-1 -mb-1 text-xs font-medium text-muted-foreground">
-                {showName}
-              </p>
+              <p className="line-clamp-1 text-sm text-muted-foreground">{showName}</p>
             )
           ) : null}
-          <div className="flex items-center gap-2">
-            <h2 className="text-lg font-semibold">Episodes</h2>
-            <Badge variant="secondary" className="tabular-nums">
+          <div className="flex items-center">
+            <h2 className="font-display text-2xl leading-tight">Episodes</h2>
+            <span className="pl-3 text-sm tabular-nums text-muted-foreground">
               {episodes.length}
-            </Badge>
-            <div className="ml-auto flex items-center gap-1">
+            </span>
+            <div className="-mr-2.5 ml-auto flex items-center text-muted-foreground">
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
                     type="button"
-                    variant={view === "grid" ? "secondary" : "ghost"}
+                    variant="ghost"
                     size="icon"
-                    className="h-8 w-8"
-                    onClick={() => setView("grid")}
-                    aria-label="Grid view"
-                    aria-pressed={view === "grid"}
+                    onClick={() => setView(isGrid ? "list" : "grid")}
+                    aria-label={isGrid ? "Show as a list" : "Show numbers only"}
                   >
-                    <LayoutGrid className="h-4 w-4" />
+                    {isGrid ? <List strokeWidth={1.7} /> : <LayoutGrid strokeWidth={1.7} />}
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Grid view</TooltipContent>
+                <TooltipContent>{isGrid ? "Show as a list" : "Show numbers only"}</TooltipContent>
               </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant={view === "list" ? "secondary" : "ghost"}
-                    size="icon"
-                    className="h-8 w-8"
-                    onClick={() => setView("list")}
-                    aria-label="List view"
-                    aria-pressed={view === "list"}
-                  >
-                    <List className="h-4 w-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>List view</TooltipContent>
-              </Tooltip>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => {
+                  // Closing also clears it: a hidden filter would look like missing episodes.
+                  setSearchOpen((open) => !open);
+                  setQuery("");
+                }}
+                aria-label={searchOpen ? "Close search" : "Search episodes"}
+                aria-expanded={searchOpen}
+              >
+                {searchOpen ? <X strokeWidth={1.7} /> : <Search strokeWidth={1.7} />}
+              </Button>
             </div>
           </div>
+
+          {searchOpen ? (
+            <Input
+              value={query}
+              autoFocus
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Number or title"
+              aria-label="Search episodes"
+              className="mt-1 h-9 text-sm"
+            />
+          ) : null}
 
           {showModeFilter ? (
             <Tabs
@@ -531,60 +496,42 @@ export function WatchEpisodeSidebar({
                 if (value === "all" || value === "sub" || value === "dub") setFilter(value);
               }}
             >
-              <TabsList className="grid h-9 w-full grid-cols-3">
-                <TabsTrigger value="all" className="text-xs">
-                  All
-                </TabsTrigger>
-                <TabsTrigger value="sub" className="gap-1 text-xs capitalize">
-                  <Captions className="h-3.5 w-3.5" />
-                  Sub
-                </TabsTrigger>
-                <TabsTrigger value="dub" className="gap-1 text-xs capitalize">
-                  <Mic className="h-3.5 w-3.5" />
-                  Dub
-                </TabsTrigger>
+              <TabsList>
+                <TabsTrigger value="all">All</TabsTrigger>
+                <TabsTrigger value="sub">Sub</TabsTrigger>
+                <TabsTrigger value="dub">Dub</TabsTrigger>
               </TabsList>
             </Tabs>
           ) : null}
-
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search episodes..."
-              className="h-9 bg-background pl-9"
-            />
-          </div>
         </div>
 
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
           {loading && episodes.length === 0 ? (
             view === "list" ? (
               <ul
-                className="flex flex-col gap-2 p-4"
+                className="flex flex-col gap-4 px-6 py-4"
                 aria-busy="true"
                 aria-label="Loading episodes"
               >
                 {Array.from({ length: 8 }, (_, index) => (
                   <li key={index}>
-                    <Skeleton className="h-20 w-full rounded-xl" />
+                    <Skeleton className="h-[74px] w-full" />
                   </li>
                 ))}
               </ul>
             ) : (
               <div
-                className="grid grid-cols-5 gap-2 p-4"
+                className="grid grid-cols-5 gap-1 px-6 py-4"
                 aria-busy="true"
                 aria-label="Loading episodes"
               >
                 {Array.from({ length: 15 }, (_, index) => (
-                  <Skeleton key={index} className="aspect-square rounded-lg" />
+                  <Skeleton key={index} className="aspect-square" />
                 ))}
               </div>
             )
           ) : visibleEpisodes.length === 0 ? (
-            <p className="p-4 text-sm text-muted-foreground">
+            <p className="px-6 py-4 text-muted-foreground">
               {episodes.length === 0 ? "No episodes available." : "No matching episodes."}
             </p>
           ) : isGrid ? (
@@ -598,13 +545,13 @@ export function WatchEpisodeSidebar({
                 return (
                   <div
                     key={virtualRow.key}
-                    className="absolute left-0 w-full px-4"
+                    className="absolute left-0 w-full px-6"
                     style={{
                       height: `${virtualRow.size}px`,
                       transform: `translateY(${virtualRow.start}px)`,
                     }}
                   >
-                    <div className="grid h-full grid-cols-5 gap-2">
+                    <div className="grid h-full grid-cols-5 gap-1">
                       {rowItems.map((item) => (
                         <EpisodeGridCell
                           key={item.index}
@@ -631,7 +578,7 @@ export function WatchEpisodeSidebar({
                 return (
                   <div
                     key={virtualRow.key}
-                    className="absolute left-0 w-full px-4"
+                    className="absolute left-0 w-full px-6"
                     style={{
                       height: `${virtualRow.size}px`,
                       transform: `translateY(${virtualRow.start}px)`,

@@ -2,8 +2,9 @@ import { MoreHorizontal } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { Badge } from "@/renderer/components/ui/badge";
-import { PageHeader } from "@/renderer/components/page-header";
+import { HoverOverlay } from "@/renderer/components/koma/hover-overlay";
+import { ProgressLine } from "@/renderer/components/koma/progress-line";
+import { PAGE_CLASS, PageHeader } from "@/renderer/components/page-header";
 import { Button } from "@/renderer/components/ui/button";
 import {
   DropdownMenu,
@@ -14,6 +15,7 @@ import {
 } from "@/renderer/components/ui/dropdown-menu";
 import { Skeleton } from "@/renderer/components/ui/skeleton";
 import { useResumeHistoryEntry } from "@/renderer/hooks/use-resume-history-entry";
+import { formatDurationMs } from "@/renderer/lib/format-duration";
 import { cn } from "@/renderer/lib/utils";
 import type { HistoryEntry } from "@/shared/types";
 
@@ -21,30 +23,17 @@ const HISTORY_SKELETON_ROWS = 8;
 
 const COMPLETED_FRACTION = 0.95;
 
-/** Same rules as `EpisodeCard`: `M:SS`, or `H:MM:SS` when an hour or longer. */
-function formatDurationMs(ms: number): string {
-  if (!Number.isFinite(ms) || ms < 0) return "0:00";
-  const totalSec = Math.floor(ms / 1000);
-  const h = Math.floor(totalSec / 3600);
-  const m = Math.floor((totalSec % 3600) / 60);
-  const s = totalSec % 60;
-  const ss = String(s).padStart(2, "0");
-  if (h > 0) {
-    return `${h}:${String(m).padStart(2, "0")}:${ss}`;
-  }
-  return `${m}:${ss}`;
-}
-
-function progressBadgeLabel(entry: HistoryEntry): string {
+function progressLabel(entry: HistoryEntry): string {
   const total = entry.totalDurationMs;
   const cur = entry.currentDurationMs;
   if (total > 0) {
-    return `${formatDurationMs(cur)} / ${formatDurationMs(total)}`;
+    if (isWatchCompleted(entry)) return `Finished, ${formatDurationMs(total)}`;
+    return `${formatDurationMs(cur)} of ${formatDurationMs(total)}`;
   }
   if (cur > 0) {
     return formatDurationMs(cur);
   }
-  return "—";
+  return "Not started";
 }
 
 function isWatchCompleted(entry: HistoryEntry): boolean {
@@ -86,7 +75,7 @@ function computeHistoryStats(entries: HistoryEntry[]): HistoryStats {
   };
 }
 
-/** Compact duration for stat cards (e.g. `3h 12m`, `45m`, `<1m`). */
+/** Compact duration for the statistics (e.g. `3h 12m`, `45m`, `<1m`). */
 function formatStatDurationMs(ms: number): string {
   if (!Number.isFinite(ms) || ms <= 0) return "0m";
   const totalMin = Math.floor(ms / 60000);
@@ -108,122 +97,59 @@ function animeTitle(entry: HistoryEntry): string {
   return t.english ?? t.romanji ?? t.native ?? entry.episode.id;
 }
 
-function HistoryStatsSkeleton() {
+function Stat({ value, label }: { value: string | number; label: string }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-3" aria-busy="true" aria-label="Loading statistics">
-      {Array.from({ length: 3 }, (_, i) => (
-        <div
-          key={i}
-          className="rounded-xl border border-border p-4 flex flex-col gap-2 min-h-[5.5rem]"
-        >
-          <Skeleton className="h-3.5 w-28" />
-          <Skeleton className="h-8 w-20" />
-        </div>
+    <div className="flex flex-col gap-0.5">
+      <span className="font-display text-[34px] leading-[1.15] tabular-nums">{value}</span>
+      <span className="text-sm text-muted-foreground">{label}</span>
+    </div>
+  );
+}
+
+function HistorySkeleton() {
+  return (
+    <div className="flex flex-col gap-5" aria-busy="true" aria-label="Loading watch history">
+      {Array.from({ length: HISTORY_SKELETON_ROWS }, (_, i) => (
+        <Skeleton key={i} className="h-[74px] w-full" />
       ))}
     </div>
   );
 }
 
-function HistoryStatsRow({ stats }: { stats: HistoryStats }) {
-  return (
-    <div className="grid gap-3 sm:grid-cols-3">
-      <div className="rounded-xl border border-border p-4 flex flex-col gap-1 min-w-0">
-        <p className="text-sm text-muted-foreground">Episodes watched</p>
-        <p className="text-2xl font-semibold tracking-tight tabular-nums">{stats.episodeCount}</p>
-      </div>
-      <div className="rounded-xl border border-border p-4 flex flex-col gap-1 min-w-0">
-        <p className="text-sm text-muted-foreground">Total time this week</p>
-        <p className="text-2xl font-semibold tracking-tight tabular-nums">
-          {formatStatDurationMs(stats.timeThisWeekMs)}
-        </p>
-      </div>
-      <div className="rounded-xl border border-border p-4 flex flex-col gap-1 min-w-0">
-        <p className="text-sm text-muted-foreground">Total time</p>
-        <p className="text-2xl font-semibold tracking-tight tabular-nums">
-          {formatStatDurationMs(stats.totalTimeMs)}
-        </p>
-      </div>
-    </div>
-  );
+function formatTime(ts: number): string {
+  return new Date(ts).toLocaleTimeString(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
-function HistoryTableSkeleton() {
-  return (
-    <div
-      className="rounded-xl border border-border overflow-hidden"
-      aria-busy="true"
-      aria-label="Loading watch history"
-    >
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm caption-bottom">
-          <thead className="border-b border-border bg-muted/40">
-            <tr className="text-left">
-              <th className="px-4 py-3 font-medium w-0" scope="col">
-                <span className="sr-only">Cover</span>
-              </th>
-              <th className="px-4 py-3 font-medium min-w-[10rem]" scope="col">
-                Show
-              </th>
-              <th className="px-4 py-3 font-medium whitespace-nowrap" scope="col">
-                Episode
-              </th>
-              <th className="px-4 py-3 font-medium whitespace-nowrap" scope="col">
-                Progress
-              </th>
-              <th className="px-4 py-3 font-medium whitespace-nowrap" scope="col">
-                Date watched
-              </th>
-              <th
-                className="px-4 py-3 font-medium w-0 text-right"
-                scope="col"
-                aria-label="Actions"
-              />
-            </tr>
-          </thead>
-          <tbody>
-            {Array.from({ length: HISTORY_SKELETON_ROWS }, (_, i) => (
-              <tr key={i} className="border-b border-border last:border-0">
-                <td className="px-4 py-3 w-0 align-middle">
-                  <Skeleton className="aspect-video w-[4.5rem] rounded-md shrink-0" />
-                </td>
-                <td className="px-4 py-3 align-middle min-w-0 max-w-[min(28rem,50vw)]">
-                  <Skeleton
-                    className={cn(
-                      "h-4 max-w-full",
-                      i % 3 === 0 ? "w-56" : i % 3 === 1 ? "w-44" : "w-52"
-                    )}
-                  />
-                </td>
-                <td className="px-4 py-3 align-middle whitespace-nowrap">
-                  <Skeleton className="h-4 w-10" />
-                </td>
-                <td className="px-4 py-3 align-middle whitespace-nowrap">
-                  <Skeleton className="h-6 w-[5.5rem] rounded-full" />
-                </td>
-                <td className="px-4 py-3 align-middle whitespace-nowrap">
-                  <Skeleton className="h-4 w-36" />
-                </td>
-                <td className="px-4 py-3 text-right align-middle">
-                  <Skeleton className="inline-flex h-8 w-8 rounded-md" />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
+type HistoryDay = { key: number; label: string; entries: HistoryEntry[] };
 
-function formatWatchedAt(ts: number): string {
-  try {
-    return new Intl.DateTimeFormat(undefined, {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(ts);
-  } catch {
-    return new Date(ts).toLocaleString();
+/** Split entries, already sorted newest first, by the local day they were watched. */
+function groupByDay(entries: HistoryEntry[]): HistoryDay[] {
+  const today = new Date().setHours(0, 0, 0, 0);
+  const days: HistoryDay[] = [];
+  for (const entry of entries) {
+    const day = new Date(entry.timestamp).setHours(0, 0, 0, 0);
+    const current = days[days.length - 1];
+    if (current?.key === day) {
+      current.entries.push(entry);
+      continue;
+    }
+    // Rounded, because a day that changes the clocks is not 24 hours long.
+    const daysAgo = Math.round((today - day) / 86_400_000);
+    days.push({
+      key: day,
+      label:
+        daysAgo === 0
+          ? "Today"
+          : daysAgo === 1
+            ? "Yesterday"
+            : new Intl.DateTimeFormat("en", { dateStyle: "long" }).format(day),
+      entries: [entry],
+    });
   }
+  return days;
 }
 
 export function HistoryPage() {
@@ -257,7 +183,9 @@ export function HistoryPage() {
       } catch {
         // best-effort; show route also carries providerId
       }
-      navigate(`/show/${encodeURIComponent(entry.episode.id)}?providerId=${encodeURIComponent(entry.episode.providerId)}`);
+      navigate(
+        `/show/${encodeURIComponent(entry.episode.id)}?providerId=${encodeURIComponent(entry.episode.providerId)}`
+      );
     },
     [navigate]
   );
@@ -275,150 +203,133 @@ export function HistoryPage() {
   const empty = !loading && entries.length === 0;
 
   const stats = useMemo(() => computeHistoryStats(entries), [entries]);
+  const days = useMemo(() => groupByDay(entries), [entries]);
 
   return (
-    <div className="oa-page-enter w-full max-w-[1600px] mx-auto flex flex-col gap-6 p-6 md:p-8">
+    <div className={cn(PAGE_CLASS, "gap-9")}>
       {disabledProviderDialog}
-      <PageHeader title="History" description="Everything you have watched, most recent first." />
-
-      {loading ? <HistoryStatsSkeleton /> : <HistoryStatsRow stats={stats} />}
+      <PageHeader
+        title="History"
+        description="Everything you have watched, most recent first."
+        action={
+          loading || empty ? null : (
+            <div className="flex gap-12">
+              <Stat value={stats.episodeCount} label="Episodes watched" />
+              <Stat value={formatStatDurationMs(stats.timeThisWeekMs)} label="This week" />
+              <Stat value={formatStatDurationMs(stats.totalTimeMs)} label="In total" />
+            </div>
+          )
+        }
+      />
 
       {loading ? (
-        <HistoryTableSkeleton />
+        <HistorySkeleton />
       ) : empty ? (
-        <p className="text-muted-foreground text-sm">No watch history yet.</p>
+        <p className="text-muted-foreground">No watch history yet.</p>
       ) : (
-        <div className="rounded-xl border border-border overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm caption-bottom">
-              <thead className="border-b border-border bg-muted/40">
-                <tr className="text-left">
-                  <th className="px-4 py-3 font-medium w-0" scope="col">
-                    <span className="sr-only">Cover</span>
-                  </th>
-                  <th className="px-4 py-3 font-medium min-w-[10rem]" scope="col">
-                    Show
-                  </th>
-                  <th className="px-4 py-3 font-medium whitespace-nowrap" scope="col">
-                    Episode
-                  </th>
-                  <th className="px-4 py-3 font-medium whitespace-nowrap" scope="col">
-                    Progress
-                  </th>
-                  <th className="px-4 py-3 font-medium whitespace-nowrap" scope="col">
-                    Date watched
-                  </th>
-                  <th
-                    className="px-4 py-3 font-medium w-0 text-right"
-                    scope="col"
-                    aria-label="Actions"
+        days.map((day) => (
+          <section key={day.key} className="flex flex-col gap-3">
+            <h2 className="font-display text-2xl leading-tight">{day.label}</h2>
+            <ul>
+              {day.entries.map((entry) => {
+                const busy = removingId === entry.id;
+                const title = animeTitle(entry);
+                return (
+                  <li
+                    key={entry.id}
+                    data-play-scope
+                    className="oa-row group flex items-center gap-5 border-t border-border py-3.5"
                   >
-                    {/* actions */}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {entries.map((entry) => {
-                  const completed = isWatchCompleted(entry);
-                  const busy = removingId === entry.id;
-                  return (
-                    <tr
-                      key={entry.id}
-                      className="border-b border-border last:border-0 hover:bg-muted/30 cursor-pointer transition-colors"
-                      onClick={() => {
-                        resumeHistoryEntry(entry);
-                      }}
+                    <button
+                      type="button"
+                      onClick={() => resumeHistoryEntry(entry)}
+                      aria-label={`Resume ${title}, episode ${entry.episode.index}`}
+                      className="grid min-w-0 flex-1 grid-cols-[132px_minmax(0,1fr)_220px_56px] items-center gap-6 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background"
                     >
-                      <td className="px-4 py-3 w-0 align-middle">
-                        <div
-                          className={cn(
-                            "shrink-0 aspect-video w-[4.5rem] rounded-md overflow-hidden bg-muted border border-border",
-                            "shadow-sm"
-                          )}
-                          aria-hidden
-                        >
-                          {entry.episode.thumbnail ? (
-                            <img
-                              src={entry.episode.thumbnail}
-                              alt=""
-                              className="h-full w-full object-cover"
-                              loading="lazy"
-                              decoding="async"
-                            />
-                          ) : null}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 font-medium min-w-0 max-w-[min(28rem,50vw)] align-middle">
-                        <span className="line-clamp-1">{animeTitle(entry)}</span>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap align-middle">
-                        {entry.episode.index}
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap align-middle">
-                        <Badge
-                          variant={completed ? "secondary" : "outline"}
-                          className="font-normal tabular-nums"
-                        >
-                          {progressBadgeLabel(entry)}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground tabular-nums whitespace-nowrap align-middle">
-                        {formatWatchedAt(entry.timestamp)}
-                      </td>
-                      <td
-                        className="px-4 py-3 text-right align-middle"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                        }}
+                      <span
+                        data-play-origin
+                        className="oa-cut relative block h-[74px] w-[132px] bg-muted"
                       >
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="text-muted-foreground"
-                              disabled={busy}
-                              aria-label={`Actions for ${animeTitle(entry)}`}
-                            >
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" sideOffset={4} className="min-w-[12rem]">
-                            <DropdownMenuItem
-                              onSelect={() => {
-                                resumeHistoryEntry(entry);
-                              }}
-                            >
-                              Go to episode
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onSelect={() => {
-                                void goToShow(entry);
-                              }}
-                            >
-                              Go to show
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              className="text-destructive focus:text-destructive focus:bg-destructive/10"
-                              disabled={busy}
-                              onSelect={() => {
-                                void removeEntry(entry.id);
-                              }}
-                            >
-                              Remove from history
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+                        {entry.episode.thumbnail ? (
+                          <img
+                            src={entry.episode.thumbnail}
+                            alt=""
+                            className="oa-zoom h-full w-full object-cover"
+                            loading="lazy"
+                            decoding="async"
+                            draggable={false}
+                          />
+                        ) : null}
+                        <HoverOverlay action="play" compact />
+                      </span>
+                      <span className="flex min-w-0 flex-col gap-0.5">
+                        <strong className="truncate text-base font-bold transition-colors duration-150 group-hover:text-accent-glow">
+                          {title}
+                        </strong>
+                        <span className="text-sm text-muted-foreground">
+                          Episode {entry.episode.index}
+                        </span>
+                      </span>
+                      <span className="flex flex-col gap-2 text-sm tabular-nums text-muted-foreground">
+                        {progressLabel(entry)}
+                        <ProgressLine
+                          value={
+                            entry.totalDurationMs > 0
+                              ? entry.currentDurationMs / entry.totalDurationMs
+                              : 0
+                          }
+                        />
+                      </span>
+                      <span className="text-right text-sm tabular-nums text-muted-foreground">
+                        {formatTime(entry.timestamp)}
+                      </span>
+                    </button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="text-muted-foreground"
+                          disabled={busy}
+                          aria-label={`Actions for ${animeTitle(entry)}`}
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" sideOffset={4} className="min-w-[12rem]">
+                        <DropdownMenuItem
+                          onSelect={() => {
+                            resumeHistoryEntry(entry);
+                          }}
+                        >
+                          Go to episode
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onSelect={() => {
+                            void goToShow(entry);
+                          }}
+                        >
+                          Go to show
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          className="text-destructive focus:text-destructive focus:bg-destructive/10"
+                          disabled={busy}
+                          onSelect={() => {
+                            void removeEntry(entry.id);
+                          }}
+                        >
+                          Remove from history
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))
       )}
     </div>
   );

@@ -24,9 +24,16 @@ Built and maintained by **Luiss896**.
 - **Subtitle controls.** Pick a track (including Italian when the source carries one), turn
   subtitles off, and adjust text size, background opacity and colour. Appearance is remembered
   between sessions.
-- **Anime4K upscaling over WebGPU**, with selectable presets (A, B, C, A+A, GAN) and native-resolution
-  output: the shader renders to your monitor's pixel grid instead of letting the compositor rescale
-  the result. Output can also be pinned to 1080p, 1440p or 4K.
+- **Anime4K upscaling over WebGPU**, with selectable presets (A, B, C, A+A, B+B) and native-resolution
+  output: the picture is always drawn on your monitor's own pixels, in the window as in fullscreen,
+  so nothing rescales it a second time.
+- **ArtCNN upscaling over WebGPU**, a second engine next to Anime4K: a small neural network trained
+  on anime, in a neutral version and in one that also removes noise and sharpens. ArtCNN Smart also
+  removes compression noise and flicker, and adds an adjustable sharpening that acts on drawn lines
+  and leaves soft backgrounds and motion blur alone.
+- **Shader comparison.** A before/after divider with zoom up to 8x, an amplified map of what the
+  shader changed, and the measured GPU time per frame next to the time available. Any frame can be saved
+  as source, before and after pictures in `Pictures/animePLUS`.
 - **Quality warning** when a stream has no 1080p rendition, naming the highest resolution that
   actually exists for that episode.
 - **Automatic recovery.** A dropped stream reconnects and resumes on its own before the manual

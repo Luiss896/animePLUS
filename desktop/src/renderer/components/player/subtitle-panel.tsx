@@ -1,10 +1,10 @@
-import { Captions, Check, EyeOff } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import React from "react";
 
 import { Button } from "@/renderer/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/renderer/components/ui/popover";
 import { Switch } from "@/renderer/components/ui/switch";
-import { cn } from "@/renderer/lib/utils";
+import { cn, rangeFill } from "@/renderer/lib/utils";
 import {
   DEFAULT_SUBTITLE_PREFERENCES,
   SUBTITLE_FONT_SIZE_MAX,
@@ -41,12 +41,36 @@ interface SubtitlePanelProps {
 }
 
 const triggerClass =
-  "h-8 w-[132px] shrink-0 border-white/25 bg-white/[0.12] text-white shadow-sm backdrop-blur-xl ring-offset-0 ring-offset-transparent placeholder:text-white/55 focus:ring-2 focus:ring-white/30 focus:ring-offset-0 hover:bg-white/[0.18] [&>svg]:text-white/75 [&>span]:truncate [&>span]:whitespace-nowrap";
+  "h-11 max-w-[170px] shrink-0 px-0 text-sm text-white hover:bg-transparent hover:text-white [&_svg]:size-3.5";
 
-const rowLabelClass = "text-[11px] font-medium uppercase tracking-wide text-white/55";
+const rowLabelClass = "text-sm text-muted-foreground";
 
-const rangeClass =
-  "h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/20 accent-white outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-40";
+function TrackOption({
+  label,
+  selected,
+  onSelect,
+}: {
+  label: string;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-pressed={selected}
+      className={cn(
+        "relative flex h-[38px] w-full shrink-0 items-center pl-4 text-left outline-none hover:text-foreground focus-visible:text-foreground focus-visible:underline",
+        selected ? "font-bold text-foreground" : "text-muted-foreground"
+      )}
+    >
+      {selected ? (
+        <span aria-hidden="true" className="oa-mark absolute left-0.5 top-2.5 !h-[18px]" />
+      ) : null}
+      <span className="truncate">{label}</span>
+    </button>
+  );
+}
 
 export function SubtitlePanel({
   tracks,
@@ -81,8 +105,7 @@ export function SubtitlePanel({
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant="outline"
-          size="sm"
+          variant="ghost"
           disabled={disabled}
           title={
             hardcodedOnly
@@ -93,30 +116,25 @@ export function SubtitlePanel({
           }
           className={cn(triggerClass, className)}
         >
-          <Captions className="h-3.5 w-3.5 shrink-0" />
           <span>{hardcodedOnly ? "Hardcoded" : subtitlesOn ? "Subtitles" : "Subtitles off"}</span>
+          <ChevronDown aria-hidden="true" />
         </Button>
       </PopoverTrigger>
 
-      <PopoverContent
-        align="end"
-        side="top"
-        sideOffset={8}
-        className="w-72 rounded-xl border border-white/15 bg-black/80 p-3 text-white shadow-2xl shadow-black/60 backdrop-blur-2xl"
-      >
+      <PopoverContent align="end" side="bottom" sideOffset={8} className="w-[280px] px-5 pb-5 pt-4">
         {hardcodedOnly ? (
-          <p className="text-[12px] leading-snug text-white/70">
+          <p className="text-sm leading-relaxed text-muted-foreground">
             This source burns Italian subtitles directly into the video, so they cannot be turned
             off or restyled. Switch host to use selectable tracks.
           </p>
         ) : !hasTracks ? (
-          <p className="text-[12px] leading-snug text-white/70">
+          <p className="text-sm leading-relaxed text-muted-foreground">
             The current source provides no subtitle track. Try another host from the Host menu.
           </p>
         ) : (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3.5">
             <div className="flex items-center justify-between gap-3">
-              <span className={rowLabelClass}>Subtitles</span>
+              <strong className="font-display text-lg">Subtitles</strong>
               <Switch
                 checked={subtitlesOn}
                 onCheckedChange={(checked) => {
@@ -129,49 +147,30 @@ export function SubtitlePanel({
               />
             </div>
 
-            <div className="flex flex-col gap-1">
-              <span className={rowLabelClass}>Track</span>
-              <div className="flex flex-col gap-0.5">
-                <button
-                  type="button"
-                  onClick={() => onSelectTrack(null)}
-                  className={cn(
-                    "flex items-center justify-between rounded-lg px-2 py-1.5 text-left text-[12px] transition-colors",
-                    !subtitlesOn ? "bg-white/[0.14]" : "hover:bg-white/[0.08]"
-                  )}
-                >
-                  <span className="flex items-center gap-2">
-                    <EyeOff className="h-3.5 w-3.5 text-white/60" />
-                    Off
-                  </span>
-                  {!subtitlesOn ? <Check className="h-3.5 w-3.5" /> : null}
-                </button>
-                {tracks.map((track) => {
-                  const selected = subtitlesOn && track.label === activeLabel;
-                  return (
-                    <button
-                      key={track.label}
-                      type="button"
-                      onClick={() => onSelectTrack(track.label)}
-                      className={cn(
-                        "flex items-center justify-between rounded-lg px-2 py-1.5 text-left text-[12px] transition-colors",
-                        selected ? "bg-white/[0.14]" : "hover:bg-white/[0.08]"
-                      )}
-                    >
-                      <span className="truncate">{track.language || track.label}</span>
-                      {selected ? <Check className="h-3.5 w-3.5 shrink-0" /> : null}
-                    </button>
-                  );
-                })}
-              </div>
+            <div
+              role="group"
+              aria-label="Track"
+              className="flex max-h-[230px] flex-col overflow-y-auto"
+            >
+              <TrackOption
+                label="Off"
+                selected={!subtitlesOn}
+                onSelect={() => onSelectTrack(null)}
+              />
+              {tracks.map((track) => (
+                <TrackOption
+                  key={track.label}
+                  label={track.language || track.label}
+                  selected={subtitlesOn && track.label === activeLabel}
+                  onSelect={() => onSelectTrack(track.label)}
+                />
+              ))}
             </div>
 
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1">
               <div className="flex items-center justify-between">
                 <span className={rowLabelClass}>Text size</span>
-                <span className="text-[11px] tabular-nums text-white/70">
-                  {preferences.fontSizePx}px
-                </span>
+                <span className="text-sm tabular-nums">{preferences.fontSizePx}px</span>
               </div>
               <input
                 type="range"
@@ -182,14 +181,19 @@ export function SubtitlePanel({
                 disabled={appearanceDisabled}
                 onChange={(e) => setPreference("fontSizePx", Number(e.target.value))}
                 aria-label="Subtitle text size"
-                className={rangeClass}
+                className="oa-range"
+                style={rangeFill(
+                  preferences.fontSizePx,
+                  SUBTITLE_FONT_SIZE_MIN,
+                  SUBTITLE_FONT_SIZE_MAX
+                )}
               />
             </div>
 
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1">
               <div className="flex items-center justify-between">
                 <span className={rowLabelClass}>Background</span>
-                <span className="text-[11px] tabular-nums text-white/70">
+                <span className="text-sm tabular-nums">
                   {Math.round(preferences.backgroundOpacity * 100)}%
                 </span>
               </div>
@@ -202,11 +206,16 @@ export function SubtitlePanel({
                 disabled={appearanceDisabled}
                 onChange={(e) => setPreference("backgroundOpacity", Number(e.target.value))}
                 aria-label="Subtitle background opacity"
-                className={rangeClass}
+                className="oa-range"
+                style={rangeFill(
+                  preferences.backgroundOpacity,
+                  SUBTITLE_OPACITY_MIN,
+                  SUBTITLE_OPACITY_MAX
+                )}
               />
             </div>
 
-            <div className="flex items-center justify-between gap-3 border-t border-white/10 pt-2">
+            <div className="flex items-center justify-between gap-3">
               <span className={rowLabelClass}>Text colour</span>
               <div className="flex items-center gap-2">
                 <input
@@ -215,7 +224,7 @@ export function SubtitlePanel({
                   disabled={appearanceDisabled}
                   onChange={(e) => setPreference("color", e.target.value)}
                   aria-label="Subtitle text colour"
-                  className="h-7 w-9 cursor-pointer rounded border border-white/20 bg-transparent disabled:cursor-not-allowed disabled:opacity-40"
+                  className="h-7 w-9 cursor-pointer rounded border-0 bg-transparent disabled:cursor-not-allowed disabled:opacity-40"
                 />
                 <Button
                   type="button"
@@ -223,7 +232,7 @@ export function SubtitlePanel({
                   size="sm"
                   disabled={appearanceDisabled}
                   onClick={() => onPreferencesChange({ ...DEFAULT_SUBTITLE_PREFERENCES })}
-                  className="h-7 px-2 text-[11px] text-white/75 hover:bg-white/10 hover:text-white"
+                  className="h-8 px-2 text-muted-foreground"
                 >
                   Reset
                 </Button>

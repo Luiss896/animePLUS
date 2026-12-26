@@ -2,312 +2,170 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ==========================================================================
+   KOMA
+   ==========================================================================
+
+   "Koma" is the word for a manga panel, and the look is built on three things:
+   a black and paper ground, one accent (the violet of Fern's hair), and the
+   oblique cut that separates two panels on a page. Everything else stays quiet
+   so the artwork carries the colour.
+
+   Fonts are bundled rather than loaded from the web: the app has to look the
+   same offline. Shippori Antique is modelled on the type used for manga dialogue
+   and is reserved for titles and numbers.
+   ========================================================================== */
+
+@font-face {
+  font-family: "Shippori Antique";
+  font-weight: 400;
+  font-display: block;
+  src: url("../assets/fonts/shippori-antique-latin-400-normal.woff2")
+    format("woff2");
+  unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6,
+    U+2DA, U+2DC, U+300-301, U+303, U+308, U+2002, U+2009, U+200B, U+2013-2014,
+    U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044,
+    U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Zen Kaku Gothic New";
+  font-weight: 500;
+  font-display: block;
+  src: url("../assets/fonts/zen-kaku-gothic-new-latin-500-normal.woff2")
+    format("woff2");
+  unicode-range: U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC,
+    U+300-301, U+303, U+308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022,
+    U+2026, U+2039-203A, U+2044, U+20AC, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: "Zen Kaku Gothic New";
+  font-weight: 500;
+  font-display: block;
+  src: url("../assets/fonts/zen-kaku-gothic-new-latin-ext-500-normal.woff2")
+    format("woff2");
+  unicode-range: U+20, U+A0, U+174-178, U+300-301, U+303, U+308, U+1E80-1E85,
+    U+1E9E, U+1EF2-1EF3;
+}
+@font-face {
+  font-family: "Zen Kaku Gothic New";
+  font-weight: 700;
+  font-display: block;
+  src: url("../assets/fonts/zen-kaku-gothic-new-latin-700-normal.woff2")
+    format("woff2");
+  unicode-range: U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC,
+    U+300-301, U+303, U+308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022,
+    U+2026, U+2039-203A, U+2044, U+20AC, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: "Zen Kaku Gothic New";
+  font-weight: 700;
+  font-display: block;
+  src: url("../assets/fonts/zen-kaku-gothic-new-latin-ext-700-normal.woff2")
+    format("woff2");
+  unicode-range: U+20, U+A0, U+174-178, U+300-301, U+303, U+308, U+1E80-1E85,
+    U+1E9E, U+1EF2-1EF3;
+}
+
+/*
+ * Tokens are raw HSL triplets: always write `hsl(var(--token))`.
+ *
+ *  --accent-solid  fills (primary buttons, switches that are on), white text on top
+ *  --accent-glow   the same accent as a line or as text: lilac on black, violet by day
+ *  --paper         ground of a halftone panel
+ *  --input         outline of quiet controls; the hairline between rows is --border
+ */
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 240 10% 3.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 240 10% 3.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 3.9%;
-    --primary: 240 5.9% 10%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 240 4.8% 95.9%;
-    --secondary-foreground: 240 5.9% 10%;
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 3.8% 46.1%;
-    --accent: 240 4.8% 95.9%;
-    --accent-foreground: 240 5.9% 10%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 5.9% 90%;
-    --input: 240 5.9% 90%;
-    --ring: 240 5.9% 10%;
-    --radius: 0.75rem;
-    --chart-1: 12 76% 61%;
-    --chart-2: 173 58% 39%;
-    --chart-3: 197 37% 24%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 240 10% 3.9%;
-    --sidebar-primary: 240 5.9% 10%;
-    --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 240 4.8% 95.9%;
-    --sidebar-accent-foreground: 240 5.9% 10%;
-    --sidebar-border: 240 5.9% 90%;
-    --sidebar-ring: 240 5.9% 10%;
+    --background: 180 3.4% 94.3%;
+    --foreground: 216 10.2% 9.6%;
+    --card: 180 3.4% 94.3%;
+    --card-foreground: 216 10.2% 9.6%;
+    --popover: 195 8% 90.2%;
+    --popover-foreground: 216 10.2% 9.6%;
+    --primary: 274.1 33.9% 46.9%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 195 8% 90.2%;
+    --secondary-foreground: 216 10.2% 9.6%;
+    --muted: 195 8% 90.2%;
+    --muted-foreground: 210 8.5% 36.9%;
+    --accent: 200 8.6% 86.3%;
+    --accent-foreground: 216 10.2% 9.6%;
+    --destructive: 3.2 71.3% 41%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 200 7.3% 83.9%;
+    --input: 205 7.6% 69%;
+    --ring: 216 10.2% 9.6%;
+
+    --accent-solid: 274.1 33.9% 46.9%;
+    --accent-solid-foreground: 0 0% 100%;
+    --accent-soft: 200 8.6% 86.3%;
+    --accent-glow: 274.1 33.9% 46.9%;
+    --highlight: 274.1 33.9% 46.9%;
+    --highlight-foreground: 180 3.4% 94.3%;
+
+    --paper: 0 0% 100%;
+    --switch-off: 205 7.6% 69%;
+    --radius: 0.1875rem;
+    /* Lean of every oblique edge. Shared so buttons, markers and panels agree. */
+    --slant: -9deg;
+    --ease-koma: cubic-bezier(0.22, 1, 0.36, 1);
     color-scheme: light;
   }
 
   .dark {
-    --background: 240 10% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 240 10% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 240 10% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 240 5.9% 10%;
-    --secondary: 240 3.7% 15.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 240 3.7% 15.9%;
-    --muted-foreground: 240 5% 64.9%;
-    --accent: 240 3.7% 15.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 3.7% 15.9%;
-    --input: 240 3.7% 15.9%;
-    --ring: 240 4.9% 83.9%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
-    --sidebar-background: 240 10% 3.9%;
-    --sidebar-foreground: 0 0% 98%;
-    --sidebar-primary: 0 0% 98%;
-    --sidebar-primary-foreground: 240 5.9% 10%;
-    --sidebar-accent: 240 3.7% 15.9%;
-    --sidebar-accent-foreground: 0 0% 98%;
-    --sidebar-border: 240 3.7% 15.9%;
-    --sidebar-ring: 240 4.9% 83.9%;
+    --background: 216 10.2% 9.6%;
+    --foreground: 200 7.3% 92%;
+    --card: 216 10.2% 9.6%;
+    --card-foreground: 200 7.3% 92%;
+    --popover: 214.3 9.9% 13.9%;
+    --popover-foreground: 200 7.3% 92%;
+    --primary: 274.1 33.9% 46.9%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 214.3 9.9% 13.9%;
+    --secondary-foreground: 200 7.3% 92%;
+    --muted: 214.3 9.9% 13.9%;
+    --muted-foreground: 208 8.6% 65.7%;
+    --accent: 213.3 9.7% 18.2%;
+    --accent-foreground: 200 7.3% 92%;
+    --destructive: 354.7 77% 71%;
+    --destructive-foreground: 216 10.2% 9.6%;
+    --border: 210 9.4% 20.8%;
+    --input: 212 9.2% 32%;
+    --ring: 200 7.3% 92%;
+
+    --accent-solid: 274.1 33.9% 46.9%;
+    --accent-solid-foreground: 0 0% 100%;
+    --accent-soft: 213.3 9.7% 18.2%;
+    --accent-glow: 271.3 49.7% 72%;
+    --highlight: 271.3 49.7% 72%;
+    --highlight-foreground: 216 10.2% 9.6%;
+
+    --paper: 205.7 6.7% 79.4%;
+    --switch-off: 212 9.2% 32%;
     color-scheme: dark;
-  }
-}
-
-/* ==========================================================================
-   COLOUR PALETTES
-   ==========================================================================
-
-   An orthogonal layer on top of light/dark: the `dark` class still decides
-   luminance and `color-scheme`, while `data-palette` only recolours the tokens
-   below. `default` sets no attribute at all, so the blocks above apply unchanged
-   and an existing user sees no difference until they pick a palette.
-
-   The accent scale (--accent-*) is the palette's signature colour, exposed for
-   glows, focus rings and hover states. The semantic --* tokens are re-tinted to
-   match so the whole UI moves together rather than only the buttons.
-
-   Values are raw space-separated HSL triplets, matching the convention above.
-   ========================================================================== */
-
-@layer base {
-  /* Shared: derive nothing, just expose the accent scale to Tailwind. */
-  :root {
-    /* Fallbacks so `bg-accent-solid` etc. resolve even with no palette set. */
-    --accent-solid: 240 5.9% 10%;
-    --accent-solid-foreground: 0 0% 98%;
-    --accent-soft: 240 4.8% 95.9%;
-    --accent-glow: 240 5.9% 10%;
-  }
-
-  .dark {
-    --accent-solid: 0 0% 98%;
-    --accent-solid-foreground: 240 5.9% 10%;
-    --accent-soft: 240 3.7% 15.9%;
-    --accent-glow: 0 0% 98%;
-  }
-
-  /* ---------------------------------------------------------------------- */
-  /* Steins;Gate — indigo + amber, sampled from the official key art        */
-  /* ---------------------------------------------------------------------- */
-  /*
-   * Colours below were extracted from the real cover and banner rather than
-   * guessed. The dominant hue of the key art is indigo 238 (the Tokyo skyline
-   * at dusk) with warm sepia 38 accents and the crimson of Kurisu's tie.
-   */
-  .dark[data-palette="steinsgate"] {
-    /* Deep indigo night, clearly tinted rather than plain black. */
-    --background: 238 40% 8%;
-    --foreground: 230 25% 96%;
-    --card: 238 34% 12%;
-    --card-foreground: 230 25% 96%;
-    --popover: 238 36% 10%;
-    --popover-foreground: 230 25% 96%;
-    --primary: 238 72% 64%;
-    --primary-foreground: 238 45% 8%;
-    --secondary: 238 26% 18%;
-    --secondary-foreground: 230 25% 96%;
-    --muted: 238 26% 16%;
-    --muted-foreground: 235 18% 70%;
-    --accent: 238 30% 21%;
-    --accent-foreground: 230 25% 98%;
-    --border: 238 24% 24%;
-    --input: 238 24% 24%;
-    --ring: 238 72% 64%;
-    --sidebar-background: 238 38% 9%;
-    --sidebar-foreground: 230 25% 96%;
-    --sidebar-primary: 238 72% 64%;
-    --sidebar-primary-foreground: 238 45% 8%;
-    --sidebar-accent: 238 30% 18%;
-    --sidebar-accent-foreground: 230 25% 98%;
-    --sidebar-border: 238 24% 20%;
-    --sidebar-ring: 238 72% 64%;
-    --accent-solid: 238 72% 64%;
-    --accent-solid-foreground: 238 45% 8%;
-    --accent-soft: 238 40% 24%;
-    --accent-glow: 238 78% 70%;
-    /* Sepia 38 is the second signature tone of the art. */
-    --highlight: 38 85% 66%;
-    --highlight-foreground: 238 45% 8%;
-    /* Crimson, for divergence-style emphasis. */
-    --danger-accent: 352 68% 48%;
-  }
-
-  /* ---------------------------------------------------------------------- */
-  /* Frieren — forest emerald + soft gold, warm and low-contrast            */
-  /* ---------------------------------------------------------------------- */
-  .dark[data-palette="frieren"] {
-    /* Lifted well off black so the palette is actually visible. */
-    --background: 165 32% 8%;
-    --foreground: 150 20% 95%;
-    --card: 165 26% 12%;
-    --card-foreground: 150 20% 95%;
-    --popover: 165 28% 10%;
-    --popover-foreground: 150 20% 95%;
-    --primary: 158 60% 54%;
-    --primary-foreground: 165 40% 8%;
-    --secondary: 165 18% 18%;
-    --secondary-foreground: 150 20% 95%;
-    --muted: 165 18% 16%;
-    --muted-foreground: 155 14% 70%;
-    --accent: 165 22% 21%;
-    --accent-foreground: 150 20% 97%;
-    --border: 160 16% 24%;
-    --input: 160 16% 24%;
-    --ring: 158 60% 54%;
-    --sidebar-background: 165 30% 9%;
-    --sidebar-foreground: 150 20% 95%;
-    --sidebar-primary: 158 60% 54%;
-    --sidebar-primary-foreground: 165 40% 8%;
-    --sidebar-accent: 165 22% 18%;
-    --sidebar-accent-foreground: 150 20% 97%;
-    --sidebar-border: 160 16% 20%;
-    --sidebar-ring: 158 60% 54%;
-    --accent-solid: 158 60% 54%;
-    --accent-solid-foreground: 165 40% 8%;
-    --accent-soft: 158 32% 22%;
-    --accent-glow: 158 62% 62%;
-    --highlight: 44 72% 68%;
-    --highlight-foreground: 165 40% 8%;
-  }
-
-  /* ---------------------------------------------------------------------- */
-  /* Edgerunners — neon yellow + cyan over Night City black                 */
-  /* ---------------------------------------------------------------------- */
-  .dark[data-palette="cyberpunk"] {
-    /* Deep blue-black rather than pure black; Night City is blue at night. */
-    --background: 220 30% 8%;
-    --foreground: 60 15% 94%;
-    --card: 220 24% 12%;
-    --card-foreground: 60 15% 94%;
-    --popover: 220 26% 10%;
-    --popover-foreground: 60 15% 94%;
-    /* The signature Cyberpunk yellow. */
-    --primary: 57 92% 54%;
-    --primary-foreground: 220 30% 8%;
-    --secondary: 220 18% 17%;
-    --secondary-foreground: 60 15% 94%;
-    --muted: 220 18% 15%;
-    --muted-foreground: 60 10% 68%;
-    --accent: 220 20% 20%;
-    --accent-foreground: 60 15% 97%;
-    --border: 220 16% 24%;
-    --input: 220 16% 24%;
-    --ring: 57 92% 54%;
-    --sidebar-background: 220 28% 9%;
-    --sidebar-foreground: 60 15% 94%;
-    --sidebar-primary: 57 92% 54%;
-    --sidebar-primary-foreground: 220 30% 8%;
-    --sidebar-accent: 220 20% 17%;
-    --sidebar-accent-foreground: 60 15% 97%;
-    --sidebar-border: 220 16% 20%;
-    --sidebar-ring: 57 92% 54%;
-    --accent-solid: 57 92% 54%;
-    --accent-solid-foreground: 220 30% 8%;
-    --accent-soft: 57 45% 20%;
-    --accent-glow: 57 94% 58%;
-    /* Cyan as the secondary neon. */
-    --highlight: 187 92% 52%;
-    --highlight-foreground: 220 30% 8%;
-  }
-
-  /* Accent scale fallback for palettes that define no --highlight. */
-  :root,
-  .dark {
-    --highlight: 240 5.9% 10%;
-    --highlight-foreground: 0 0% 98%;
   }
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
-    /* Scrollbar: follows theme via CSS variables (light/dark) */
-    scrollbar-color: hsl(var(--muted-foreground) / 0.5) hsl(var(--muted));
-  }
-  *::-webkit-scrollbar {
-    width: 12px;
-    height: 12px;
-  }
-  *::-webkit-scrollbar-track {
-    background: hsl(var(--muted));
-  }
-  *::-webkit-scrollbar-thumb {
-    background: hsl(var(--muted-foreground) / 0.5);
-    border-radius: 6px;
-    border: 3px solid hsl(var(--muted));
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--input)) transparent;
   }
   #app {
     height: 100%;
   }
   body {
-    @apply bg-background text-foreground;
-    scrollbar-gutter: stable;
+    @apply bg-background font-sans font-medium text-foreground antialiased;
+    font-size: 15px;
+    line-height: 1.45;
     user-select: none;
     overflow: hidden;
   }
-
-  /*
-   * Ambient background wash.
-   *
-   * A flat fill made every palette look identical — the hue changed but at 8%
-   * lightness the eye reads it as black, so only borders and buttons seemed to
-   * react. This paints two large, very soft radial gradients tinted by the
-   * palette's own accent and highlight over the base colour, which gives each
-   * theme a visible atmosphere without reducing text contrast or competing with
-   * content. Fixed positioning keeps it from scrolling with the page.
-   */
-  body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    background:
-      radial-gradient(
-        110rem 70rem at 12% -12%,
-        hsl(var(--accent-glow) / 0.3),
-        transparent 62%
-      ),
-      radial-gradient(
-        90rem 60rem at 92% 8%,
-        hsl(var(--highlight) / 0.18),
-        transparent 58%
-      ),
-      radial-gradient(
-        120rem 80rem at 50% 118%,
-        hsl(var(--accent-solid) / 0.16),
-        transparent 66%
-      );
-  }
-
-  /* Keep the app above the wash. */
-  #app {
-    position: relative;
-    z-index: 1;
+  /* The antique face has one weight; a synthetic bold would clog its strokes. */
+  .font-display {
+    font-synthesis: none;
+    font-weight: 400;
   }
 
   .scrollbar-none {
@@ -319,7 +177,6 @@
     height: 0;
   }
   .draglayer {
-    @apply bg-background;
     -webkit-app-region: drag;
 
     .clickable {
@@ -339,107 +196,438 @@
    ========================================================================== */
 
 @layer components {
-  /*
-   * Interactive surface. Lifts slightly and warms its border toward the palette
-   * accent, so hovering a card in Steins;Gate feels different from Edgerunners
-   * without either being hardcoded.
-   */
-  .oa-interactive-card {
-    transition:
-      transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
-      border-color 200ms ease,
-      box-shadow 200ms ease,
-      background-color 200ms ease;
-    will-change: transform;
-  }
-
-  .oa-interactive-card:hover {
-    transform: translateY(-2px);
-    border-color: hsl(var(--accent-glow) / 0.45);
-    box-shadow:
-      0 8px 24px -12px hsl(var(--accent-glow) / 0.35),
-      0 2px 6px -3px rgb(0 0 0 / 0.35);
-  }
-
-  .oa-interactive-card:active {
-    transform: translateY(0);
-  }
+  /* ---------------------------------------------------------------------- */
+  /* Oblique cut                                                            */
+  /* ---------------------------------------------------------------------- */
 
   /*
-   * Poster/media card. Scales the artwork inside a fixed frame rather than the
-   * frame itself, which avoids reflowing the surrounding grid on hover.
+   * The slanted fill sits on a pseudo-element: skewing the control itself would
+   * lean its label too. `isolation` keeps the negative z-index inside it.
    */
-  .oa-poster-card .oa-poster-media {
-    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
-    will-change: transform;
-  }
-
-  .oa-poster-card:hover .oa-poster-media {
-    transform: scale(1.045);
-  }
-
-  /* Accent underline that grows from the left on hover; used by nav items. */
-  .oa-underline-sweep {
+  .oa-slant {
     position: relative;
+    isolation: isolate;
   }
 
-  .oa-underline-sweep::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 2px;
-    background: hsl(var(--accent-glow));
-    transform: scaleX(0);
-    transform-origin: left;
-    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .oa-underline-sweep:hover::after {
-    transform: scaleX(1);
-  }
-
-  /* Subtle sheen used on primary buttons. */
-  .oa-sheen {
-    position: relative;
-    overflow: hidden;
-  }
-
-  .oa-sheen::before {
+  .oa-slant::before {
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(
-      100deg,
-      transparent 20%,
-      hsl(var(--accent-solid-foreground) / 0.18) 50%,
-      transparent 80%
+    z-index: -1;
+    transform: skewX(var(--slant));
+    background: var(--oa-slant-fill, hsl(var(--accent-solid)));
+    border: var(--oa-slant-border, 0 solid transparent);
+    transition:
+      background-color 160ms ease,
+      transform 240ms var(--ease-koma);
+  }
+
+  .oa-slant:hover::before {
+    background: var(--oa-slant-fill-hover, hsl(274 36% 54%));
+    /* Grows a little, without moving the label. */
+    transform: skewX(var(--slant)) scale(1.03, 1.06);
+  }
+
+  /* Slanted bar that marks the active item of a list. */
+  .oa-mark {
+    width: 3px;
+    height: 20px;
+    background: hsl(var(--accent-glow));
+    transform: skewX(var(--slant));
+  }
+
+  /* Parallelogram thumbnail; `--cut` is how far the edge leans, in pixels. */
+  .oa-cut {
+    clip-path: polygon(
+      var(--cut, 12px) 0,
+      100% 0,
+      calc(100% - var(--cut, 12px)) 100%,
+      0 100%
     );
-    transform: translateX(-120%);
-    transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Halftone                                                               */
+  /* ---------------------------------------------------------------------- */
+
+  /*
+   * Printed-page version of a picture, done entirely with CSS and SVG filters.
+   *
+   * Reading the pixels in a canvas would need the image host to allow it, and
+   * most of them do not; a filter works on any picture the app can display.
+   *
+   * How it works: the grey picture and a screen of soft dots are averaged by
+   * showing the screen at 50% opacity, then the `#oa-halftone` filter (see
+   * `halftone-filters.tsx`) turns everything darker than the midpoint into ink
+   * and the rest transparent, so the paper underneath shows through. Darker areas
+   * push more of each dot under the threshold, which is what makes dots grow.
+   */
+  .oa-halftone {
+    background: hsl(var(--paper));
+  }
+
+  .oa-halftone-ink {
+    position: absolute;
+    inset: 0;
+    isolation: isolate;
+    filter: url("#oa-halftone");
+  }
+
+  .oa-halftone-ink > img {
+    filter: url("#oa-halftone-tone");
+  }
+
+  .oa-halftone-ink::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: url("../assets/halftone-screen.png") 0 0 / 5px 5px;
+    opacity: 0.5;
+  }
+
+  .oa-halftone-colour {
+    opacity: 0;
+    transition: opacity 200ms ease;
+  }
+
+  .group\/koma:hover .oa-halftone-colour,
+  .group\/koma:focus-visible .oa-halftone-colour {
+    opacity: 1;
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Answer to the pointer                                                  */
+  /* ---------------------------------------------------------------------- */
+
+  /*
+   * Lean in percent, so the angle stays the same at any card width: 9.3% of the
+   * width of a 16:9 picture is what `--slant` gives over its height.
+   */
+  .oa-thumb {
+    clip-path: polygon(8.9% 0, 100% 0, 91.1% 100%, 0 100%);
+    /* Clipped as one picture; see the panels in `continue-panels.tsx`. */
+    opacity: 0.999;
+  }
+
+  /* Leaning ends of the number tab and of the state tag next to it. */
+  .oa-tab {
+    clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  }
+
+  .oa-tag {
+    clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  }
+
+  .oa-zoom {
+    transition:
+      transform 420ms var(--ease-koma),
+      filter 200ms ease,
+      opacity 200ms ease;
+  }
+
+  .group:hover .oa-zoom,
+  .group:focus-visible .oa-zoom {
+    transform: scale(1.05);
+  }
+
+  /* Seen episodes lose their colour: a list shows what is left at a glance. */
+  .oa-seen {
+    filter: grayscale(1);
+    opacity: 0.5;
+  }
+
+  .group:hover .oa-seen {
+    filter: none;
+    opacity: 1;
+  }
+
+  /* Violet dots, large at the bottom and fading out towards the top. */
+  .oa-overlay {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
     pointer-events: none;
   }
 
-  .oa-sheen:hover::before {
-    transform: translateX(120%);
+  .oa-overlay::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(circle, hsl(var(--accent-solid)) 42%, transparent 46%) 0 0 / 6px 6px,
+      linear-gradient(to top, hsl(var(--accent-solid) / 0.75), transparent 60%);
+    mask-image: linear-gradient(to top, black, transparent 75%);
+    opacity: 0;
+    transform: translateY(35%);
+    transition:
+      opacity 180ms ease,
+      transform 320ms var(--ease-koma);
+  }
+
+  .oa-overlay-plain::before {
+    content: none;
+  }
+
+  .oa-overlay-tile {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    place-items: center;
+    color: white;
+    opacity: 0;
+    transform: translateX(-14px);
+    transition:
+      opacity 160ms ease,
+      transform 280ms var(--ease-koma);
+  }
+
+  .oa-overlay-tile::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: hsl(var(--accent-solid));
+    transform: skewX(var(--slant));
+  }
+
+  .group:hover .oa-overlay::before,
+  .group:focus-visible .oa-overlay::before {
+    opacity: 1;
+    transform: none;
+  }
+
+  .group:hover .oa-overlay-tile,
+  .group:focus-visible .oa-overlay-tile,
+  .group\/koma:hover .oa-overlay-tile {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* Leaning block that wipes in from the left behind a quiet control or a row. */
+  .oa-wipe,
+  .oa-row,
+  .oa-menu-item {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .oa-wipe::before,
+  .oa-row::before,
+  .oa-menu-item::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--oa-wipe, hsl(var(--accent)));
+    transform: skewX(var(--slant)) scaleX(0);
+    transform-origin: left;
+    transition: transform 240ms var(--ease-koma);
+  }
+
+  /* Outlined buttons crop the block, so it has to reach past their corners. */
+  .oa-wipe.overflow-hidden::before {
+    inset: 0 -8px;
+  }
+
+  .oa-row::before {
+    inset: 3px -14px;
+    background: hsl(var(--muted));
+  }
+
+  .oa-wipe:hover::before,
+  .oa-wipe[data-state="open"]::before,
+  .oa-row:hover::before,
+  .oa-menu-item[data-highlighted]::before {
+    transform: skewX(var(--slant)) scaleX(1);
+  }
+
+  /* Underline of a tab: grows from the left, faint on hover and full when active. */
+  .oa-tab-line::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    background: hsl(var(--input));
+    transform: scaleX(0);
+    transform-origin: left;
+    transition:
+      transform 240ms var(--ease-koma),
+      background-color 160ms ease;
+  }
+
+  .oa-tab-line:hover::after {
+    transform: scaleX(1);
+  }
+
+  .oa-tab-line[data-state="active"]::after {
+    background: hsl(var(--accent-glow));
+    transform: scaleX(1);
+  }
+
+  .oa-logo svg {
+    transition: transform 360ms var(--ease-koma);
+  }
+
+  .oa-logo:hover svg {
+    transform: rotate(90deg);
+  }
+
+  /* The heart fills with a small beat when a show becomes a favourite. */
+  .oa-beat {
+    animation: oa-beat 380ms var(--ease-koma);
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Menus                                                                  */
+  /* ---------------------------------------------------------------------- */
+
+  /*
+   * A menu unrolls from its trigger along a leaning edge, then its items follow.
+   * The outline ends well outside the box so that it does not crop the shadow.
+   */
+  .oa-menu {
+    animation: oa-unroll 260ms var(--ease-koma);
+  }
+
+  .oa-menu[data-side="top"] {
+    animation-name: oa-unroll-up;
+  }
+
+  .oa-menu[data-state="closed"] {
+    animation: oa-roll-up 130ms ease-in forwards;
+  }
+
+  .oa-menu[data-state="open"] .oa-menu-item {
+    animation: oa-slide-in 240ms var(--ease-koma) backwards;
+  }
+
+  .oa-menu .oa-menu-item:nth-child(2) {
+    animation-delay: 30ms;
+  }
+  .oa-menu .oa-menu-item:nth-child(3) {
+    animation-delay: 60ms;
+  }
+  .oa-menu .oa-menu-item:nth-child(4) {
+    animation-delay: 90ms;
+  }
+  .oa-menu .oa-menu-item:nth-child(n + 5) {
+    animation-delay: 120ms;
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Section menu                                                           */
+  /* ---------------------------------------------------------------------- */
+
+  .oa-rail {
+    width: 76px;
+    transition:
+      width 280ms var(--ease-koma),
+      box-shadow 280ms ease;
+  }
+
+  [data-rail-open] .oa-rail,
+  .oa-rail:hover,
+  .oa-rail:has(:focus-visible) {
+    width: 220px;
+    box-shadow:
+      1px 0 0 hsl(var(--border)),
+      24px 0 48px -24px rgb(0 0 0 / 0.55);
+  }
+
+  /*
+   * Hidden in the closed menu, not just cropped: a cropped label leaves the edge
+   * of its first letter visible next to the icon. The names arrive one by one.
+   */
+  .oa-rail .oa-rail-label {
+    opacity: 0;
+    transform: translateX(-12px);
+    transition:
+      opacity 120ms ease,
+      transform 120ms ease;
+  }
+
+  [data-rail-open] .oa-rail .oa-rail-label,
+  .oa-rail:hover .oa-rail-label,
+  .oa-rail:has(:focus-visible) .oa-rail-label {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 200ms ease,
+      transform 300ms var(--ease-koma);
+    transition-delay: calc(40ms + var(--oa-i, 0) * 22ms);
+  }
+
+  .oa-rail-icon {
+    transition: transform 220ms var(--ease-koma);
+  }
+
+  .oa-rail-item:hover .oa-rail-icon {
+    transform: translateX(3px) scale(1.1);
+  }
+
+  .oa-rail-hint {
+    background: hsl(var(--input));
+    transform: skewX(var(--slant)) scaleY(0);
+    transition: transform 200ms var(--ease-koma);
+  }
+
+  .oa-rail-item:hover .oa-rail-hint {
+    transform: skewX(var(--slant)) scaleY(1);
+  }
+
+  /* Range input drawn like the player timeline: thin line, leaning handle. */
+  .oa-range {
+    appearance: none;
+    height: 24px;
+    width: 100%;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .oa-range::-webkit-slider-runnable-track {
+    height: 3px;
+    background: linear-gradient(
+      to right,
+      hsl(var(--accent-glow)) var(--oa-fill, 0%),
+      hsl(var(--input)) var(--oa-fill, 0%)
+    );
+  }
+
+  .oa-range::-webkit-slider-thumb {
+    appearance: none;
+    width: 5px;
+    height: 17px;
+    margin-top: -7px;
+    background: hsl(var(--foreground));
+    transform: skewX(var(--slant));
+  }
+
+  .oa-range:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
   }
 }
 
 @layer utilities {
-  /* Page-level entrance: a single, short, cheap animation. */
-  .oa-page-enter {
-    animation: oa-fade-rise 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* Page entrance: its sections come up one after the other. */
+  .oa-page-enter > * {
+    animation: oa-fade-rise 380ms var(--ease-koma) backwards;
+  }
+  .oa-page-enter > :nth-child(2) {
+    animation-delay: 50ms;
+  }
+  .oa-page-enter > :nth-child(3) {
+    animation-delay: 100ms;
+  }
+  .oa-page-enter > :nth-child(n + 4) {
+    animation-delay: 150ms;
   }
 
   /* Staggered list entrance; `--oa-i` is set inline by the consumer. */
   .oa-stagger {
-    animation: oa-fade-rise 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: oa-fade-rise 340ms var(--ease-koma) backwards;
     animation-delay: calc(var(--oa-i, 0) * 38ms);
-  }
-
-  .oa-glow-ring {
-    box-shadow: 0 0 0 1px hsl(var(--accent-glow) / 0.5);
   }
 
   /**
@@ -472,7 +660,7 @@
 @keyframes oa-fade-rise {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(14px);
   }
   to {
     opacity: 1;
@@ -480,13 +668,218 @@
   }
 }
 
-@keyframes oa-pulse-soft {
-  0%,
-  100% {
+@keyframes oa-beat {
+  40% {
+    transform: scale(1.4);
+  }
+}
+
+@keyframes oa-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+}
+
+@keyframes oa-unroll {
+  from {
+    opacity: 0;
+    clip-path: polygon(-60px -60px, calc(100% + 60px) -60px, calc(100% + 60px) 0, -60px -30%);
+  }
+  to {
+    clip-path: polygon(
+      -60px -60px,
+      calc(100% + 60px) -60px,
+      calc(100% + 60px) calc(130% + 60px),
+      -60px calc(100% + 60px)
+    );
+  }
+}
+
+@keyframes oa-unroll-up {
+  from {
+    opacity: 0;
+    clip-path: polygon(
+      -60px 130%,
+      calc(100% + 60px) 100%,
+      calc(100% + 60px) calc(100% + 60px),
+      -60px calc(130% + 60px)
+    );
+  }
+  to {
+    clip-path: polygon(
+      -60px -60px,
+      calc(100% + 60px) calc(-30% - 60px),
+      calc(100% + 60px) calc(100% + 60px),
+      -60px calc(130% + 60px)
+    );
+  }
+}
+
+@keyframes oa-roll-up {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* ==========================================================================
+   CHANGE OF PAGE
+   ==========================================================================
+
+   `koma/page-transitions.tsx` asks the browser for a view transition on every
+   change of route and writes its kind on <html>:
+
+     section  the new page is uncovered by a leaning edge; the title bar and the
+              menu stay still and the menu mark slides to the new item
+     play     the player grows out of the picture that was pressed, with a violet
+              edge in front of it
+     close    the player is cut away to the right, with the same edge behind it
+
+   Each named part gets its own layer. `z-index` works on those layers, which is
+   how the violet sheet ends up right behind the player.
+   ========================================================================== */
+
+.oa-nav-page {
+  /* Opaque, or the old page would show through the new one. */
+  background: hsl(var(--background));
+  view-transition-name: page;
+}
+.oa-rail {
+  view-transition-name: rail;
+}
+.oa-nav-mark {
+  view-transition-name: rail-mark;
+}
+.oa-nav-player {
+  view-transition-name: player;
+}
+.oa-nav-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  view-transition-name: sheet;
+}
+
+/* The page underneath already works while the animation finishes. */
+::view-transition {
+  pointer-events: none;
+}
+
+/* Nothing moves unless a rule below says so. */
+::view-transition-group(root),
+::view-transition-group(page),
+::view-transition-group(rail),
+::view-transition-group(player),
+::view-transition-group(sheet),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(*) {
+  opacity: 0;
+}
+::view-transition-image-pair(sheet) {
+  display: none;
+}
+
+/* --- section --- */
+
+[data-nav="section"]::view-transition-old(page) {
+  animation: oa-page-out 200ms ease-out both;
+}
+[data-nav="section"]::view-transition-new(page) {
+  animation: oa-page-in 400ms cubic-bezier(0.5, 0, 0.1, 1) both;
+}
+[data-nav="section"]::view-transition-group(rail) {
+  z-index: 1;
+}
+[data-nav="section"]::view-transition-group(rail-mark) {
+  z-index: 2;
+  animation-duration: 320ms;
+  animation-timing-function: var(--ease-koma);
+}
+
+@keyframes oa-page-out {
+  from {
     opacity: 1;
   }
-  50% {
-    opacity: 0.55;
+  to {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+
+@keyframes oa-page-in {
+  from {
+    clip-path: polygon(0 0, 0 0, -16vh 100%, -16vh 100%);
+  }
+  to {
+    clip-path: polygon(0 0, calc(100% + 16vh) 0, 100% 100%, -16vh 100%);
+  }
+}
+
+/* --- play --- */
+
+[data-nav="play"]::view-transition-old(root),
+[data-nav="play"]::view-transition-old(page),
+[data-nav="play"]::view-transition-old(rail),
+[data-nav="play"]::view-transition-old(rail-mark) {
+  /* Held in place until the player has covered it. */
+  animation: oa-hold 470ms both;
+}
+[data-nav="play"]::view-transition-new(root) {
+  opacity: 0;
+}
+[data-nav="play"]::view-transition-group(sheet) {
+  z-index: 3;
+  background: hsl(var(--accent-solid));
+  animation: oa-grow 440ms cubic-bezier(0.5, 0, 0.1, 1) both;
+}
+[data-nav="play"]::view-transition-group(player) {
+  z-index: 4;
+  animation: oa-grow 440ms cubic-bezier(0.5, 0, 0.1, 1) 28ms both;
+}
+
+@keyframes oa-hold {
+  from,
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes oa-grow {
+  from {
+    clip-path: var(--oa-origin);
+  }
+  to {
+    clip-path: polygon(0 0, calc(100vw + 16vh) 0, 100vw 100vh, -16vh 100vh);
+  }
+}
+
+/* --- close --- */
+
+[data-nav="close"]::view-transition-old(player) {
+  opacity: 1;
+}
+[data-nav="close"]::view-transition-group(player) {
+  z-index: 4;
+  animation: oa-cut-away 420ms cubic-bezier(0.5, 0, 0.1, 1) both;
+}
+[data-nav="close"]::view-transition-group(sheet) {
+  z-index: 3;
+  background: hsl(var(--accent-solid));
+  animation: oa-cut-away 420ms cubic-bezier(0.5, 0, 0.1, 1) 28ms both;
+}
+
+@keyframes oa-cut-away {
+  from {
+    clip-path: polygon(0 0, calc(100vw + 16vh) 0, 100vw 100vh, -16vh 100vh);
+  }
+  to {
+    clip-path: polygon(calc(100vw + 16vh) 0, calc(100vw + 16vh) 0, 100vw 100vh, 100vw 100vh);
   }
 }
 
@@ -496,23 +889,22 @@
  * still reads as interactive.
  */
 @media (prefers-reduced-motion: reduce) {
-  .oa-interactive-card,
-  .oa-poster-card .oa-poster-media,
-  .oa-sheen::before,
-  .oa-underline-sweep::after {
-    transition: none !important;
+  *,
+  *::before,
+  *::after {
+    /* Not `none`: Radix waits for the end of an animation before removing a menu. */
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
   }
 
-  .oa-interactive-card:hover {
-    transform: none;
+  .group .oa-zoom {
+    transform: none !important;
   }
 
-  .oa-poster-card:hover .oa-poster-media {
-    transform: none;
-  }
-
-  .oa-page-enter,
-  .oa-stagger {
-    animation: none !important;
+  /* A spinner that stops looks like a frozen app. */
+  .animate-spin {
+    animation-duration: 1.5s !important;
   }
 }

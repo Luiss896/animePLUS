@@ -1,30 +1,29 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
+import { Link } from "react-router-dom";
 
-import { MacTitlebar } from "./titlebar-mac";
-import { WindowsTitlebar } from "./titlebar-windows";
+import { Logo } from "@/renderer/components/koma/logo";
+import { WindowControls } from "@/renderer/components/koma/window-controls";
+import { useOs } from "@/renderer/hooks/use-os";
+import { cn } from "@/renderer/lib/utils";
 
-export function Titlebar({
-  children,
-  className,
-}: {
-  children?: React.ReactNode;
-  className?: string;
-}) {
-  const [os, setOs] = useState<string | null>(null);
+import { TitlebarNavSearchHelper } from "./titlebar-nav-search-helper";
 
-  useEffect(() => {
-    window.app
-      .os()
-      .then(setOs)
-      .catch(() => setOs(null));
-  }, []);
+export function Titlebar() {
+  const os = useOs();
 
-  // Default to mac layout until we know the OS to avoid runtime reliance on `process.platform`
-  const isWindows = os === "win32";
-
-  if (isWindows) {
-    return <WindowsTitlebar className={className}>{children}</WindowsTitlebar>;
-  }
-
-  return <MacTitlebar className={className}>{children}</MacTitlebar>;
+  return (
+    <header
+      className={cn(
+        "draglayer flex h-[60px] shrink-0 items-center pr-2.5",
+        // Clears the traffic lights macOS draws in the corner.
+        os === "darwin" ? "pl-[92px]" : "pl-7"
+      )}
+    >
+      <Link to="/" className="oa-logo clickable rounded" aria-label="animePLUS, home">
+        <Logo />
+      </Link>
+      <TitlebarNavSearchHelper />
+      {os === "win32" ? <WindowControls className="ml-auto" /> : null}
+    </header>
+  );
 }

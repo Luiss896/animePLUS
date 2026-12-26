@@ -1,32 +1,29 @@
-import {
-  ArrowLeft,
-  Loader2,
-  Monitor,
-  RefreshCw,
-  Server,
-  SkipForward,
-  Sparkles,
-  TriangleAlert,
-} from "lucide-react";
+import { ArrowLeft, Camera, Loader2, TriangleAlert } from "lucide-react";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 
+import { ProgressLine } from "@/renderer/components/koma/progress-line";
 import {
   type SubtitlePreferences,
   readSubtitlePreferences,
   subtitleCueVariables,
   writeSubtitlePreferences,
 } from "@/renderer/helpers/player/subtitle-preferences";
-import { cn } from "@/renderer/lib/utils";
+import { useOs } from "@/renderer/hooks/use-os";
+import type { ShaderPipelineHandle } from "@/renderer/lib/anime4k-webgpu-renderer";
+import { saveShaderComparison } from "@/renderer/lib/save-shader-comparison";
+import type { ShaderFrameStats } from "@/renderer/lib/shader-render-loop";
 import {
-  DEFAULT_OUTPUT_RESOLUTION_ID,
-  OUTPUT_RESOLUTIONS,
-  OUTPUT_RESOLUTION_IDS,
-  type OutputResolutionId,
-} from "@/shared/output-resolution";
+  DEFAULT_SHADER_VIEW,
+  SHADER_ZOOM_LEVELS,
+  type ShaderView,
+  normalizeShaderView,
+} from "@/renderer/lib/shader-view";
+import { cn, rangeFill } from "@/renderer/lib/utils";
 import {
   DEFAULT_SHADER_PRESET_ID,
   SHADER_PRESETS,
   SHADER_PRESET_IDS,
+  SHADER_STRENGTH,
   type ShaderPresetId,
 } from "@/shared/shader-presets";
 
@@ -36,14 +33,15 @@ import { Anime4kShaderOverlay, type Anime4kShaderStatus } from "./anime4k-shader
 import { SubtitlePanel } from "./subtitle-panel";
 import { type PlayerSubtitleTrack, VideoJsReactPlayer } from "./videojs-react-player";
 
+/* Radix repeats the whole option inside the trigger, so its note is hidden there. */
 const watchSelectTriggerClass =
-  "h-8 w-[132px] shrink-0 border-white/25 bg-white/[0.12] text-white shadow-sm backdrop-blur-xl ring-offset-0 ring-offset-transparent placeholder:text-white/55 focus:ring-2 focus:ring-white/30 focus:ring-offset-0 hover:bg-white/[0.18] [&>svg]:text-white/75 [&>span]:truncate [&>span]:whitespace-nowrap";
+  "clickable max-w-[170px] shrink-0 text-sm text-white hover:text-white focus-visible:underline disabled:opacity-50 [&>span]:truncate [&_[data-note]]:hidden";
 
-const watchSelectContentClass =
-  "z-[120] max-h-[min(24rem,70vh)] w-[min(20rem,85vw)] rounded-xl border border-white/20 bg-black/50 p-1 text-white shadow-2xl shadow-black/50 backdrop-blur-2xl";
+const watchSelectContentClass = "z-[120] max-h-[min(26rem,70vh)] w-[min(20rem,85vw)]";
 
-const watchSelectItemClass =
-  "rounded-lg py-2 pl-8 pr-2 text-white/95 cursor-pointer focus:bg-white/[0.14] focus:text-white data-[highlighted]:bg-white/[0.14] data-[highlighted]:text-white data-[state=checked]:bg-white/[0.08]";
+const watchSelectItemClass = "py-2.5";
+
+const watchSelectNoteClass = "text-[13px] font-medium leading-snug text-muted-foreground";
 
 const SHADER_LABELS: Record<ShaderPresetId, string> = SHADER_PRESET_IDS.reduce(
   (acc, id) => {
@@ -52,6 +50,16 @@ const SHADER_LABELS: Record<ShaderPresetId, string> = SHADER_PRESET_IDS.reduce(
   },
   {} as Record<ShaderPresetId, string>
 );
+
+const shaderToolButtonClass =
+  "border-b-2 border-transparent py-1 text-[13px] text-white/70 outline-none hover:text-white focus-visible:text-white focus-visible:underline aria-pressed:border-accent-glow aria-pressed:text-white";
+
+function describeShaderCost(stats: ShaderFrameStats): string {
+  const budget = stats.frameIntervalMs ? ` of ${stats.frameIntervalMs.toFixed(1)}` : "";
+  const cost = stats.gpuMs == null ? "" : ` · GPU ${stats.gpuMs.toFixed(1)}${budget} ms per frame`;
+  const skipped = stats.skippedFrames > 0 ? ` · ${stats.skippedFrames} frames skipped` : "";
+  return cost + skipped;
+}
 
 /**
  * How far the "skip intro" control jumps.
@@ -73,12 +81,6 @@ const SHADER_LABELS: Record<ShaderPresetId, string> = SHADER_PRESET_IDS.reduce(
 const INTRO_SKIP_SECONDS = 90;
 const INTRO_SKIP_VISIBLE_FROM_SECONDS = 1;
 const INTRO_SKIP_WINDOW_SECONDS = 120;
-
-function formatSkipLength(totalSeconds: number): string {
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${String(minutes)}:${String(seconds).padStart(2, "0")}`;
-}
 
 interface WatchVideoPlayerShellProps {
   playUrl: string;
@@ -168,6 +170,7 @@ export function WatchVideoPlayerShell({
   onPlaying,
   onError,
 }: WatchVideoPlayerShellProps) {
+  const isMac = useOs() === "darwin";
   const shellRef = useRef<HTMLDivElement | null>(null);
   const hideControlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [arePlayerControlsVisible, setArePlayerControlsVisible] = useState(true);
@@ -175,14 +178,19 @@ export function WatchVideoPlayerShell({
   const [isSubtitleSelectOpen, setIsSubtitleSelectOpen] = useState(false);
   const [isQualitySelectOpen, setIsQualitySelectOpen] = useState(false);
   const [isShaderSelectOpen, setIsShaderSelectOpen] = useState(false);
-  const [isOutputSelectOpen, setIsOutputSelectOpen] = useState(false);
   const [isHostSelectOpen, setIsHostSelectOpen] = useState(false);
   const [activeSubtitleLabel, setActiveSubtitleLabel] = useState<string | null>(null);
   const [shaderPreset, setShaderPreset] = useState<ShaderPresetId>(DEFAULT_SHADER_PRESET_ID);
-  const [outputResolution, setOutputResolution] = useState<OutputResolutionId>(
-    DEFAULT_OUTPUT_RESOLUTION_ID
-  );
-  const [shaderStatus, setShaderStatus] = useState<Anime4kShaderStatus>({ kind: "idle" });
+  const [shaderStrength, setShaderStrength] = useState(SHADER_STRENGTH.default);
+  const shaderHandleRef = useRef<ShaderPipelineHandle | null>(null);
+  const [captureMessage, setCaptureMessage] = useState<string | null>(null);
+  const captureCountRef = useRef(0);
+  const [shaderStatus, setShaderStatus] = useState<Anime4kShaderStatus>({
+    kind: "idle",
+  });
+  const [shaderView, setShaderView] = useState<ShaderView>(DEFAULT_SHADER_VIEW);
+  const [shaderStats, setShaderStats] = useState<ShaderFrameStats | null>(null);
+  const isComparing = shaderStatus.kind === "active" && shaderView.comparing;
 
   /*
    * Intro skip state.
@@ -225,6 +233,11 @@ export function WatchVideoPlayerShell({
     // a stale "active" badge is never shown over a fresh source.
     setShaderStatus({ kind: "idle" });
   }, [streamRevision]);
+
+  useEffect(() => {
+    // Figures measured for one preset say nothing about the next.
+    setShaderStats(null);
+  }, [shaderPreset, streamRevision]);
 
   useEffect(() => {
     // Another episode, or a reload after an error, gets its own intro.
@@ -371,7 +384,6 @@ export function WatchVideoPlayerShell({
     isSubtitleSelectOpen ||
     isQualitySelectOpen ||
     isShaderSelectOpen ||
-    isOutputSelectOpen ||
     isHostSelectOpen;
 
   const canOfferIntroSkip =
@@ -380,6 +392,24 @@ export function WatchVideoPlayerShell({
     !introSkipped &&
     playbackSeconds > INTRO_SKIP_VISIBLE_FROM_SECONDS &&
     playbackSeconds < INTRO_SKIP_WINDOW_SECONDS;
+
+  const onSaveComparison = async () => {
+    const handle = shaderHandleRef.current;
+    if (!handle) return;
+    setCaptureMessage("Saving...");
+    try {
+      const folder = await saveShaderComparison(handle, {
+        title: `${displayName} ${currentEpisode}`,
+        second: videoRef.current?.currentTime ?? 0,
+        strength: shaderStrength,
+      });
+      // The number shows that a second press did something too.
+      captureCountRef.current += 1;
+      setCaptureMessage(`Saved #${captureCountRef.current} in ${folder}`);
+    } catch (error) {
+      setCaptureMessage(`Not saved: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
 
   const onSkipIntro = () => {
     const video = videoRef.current;
@@ -402,25 +432,15 @@ export function WatchVideoPlayerShell({
     >
       <div className="absolute inset-0 z-0 flex items-center justify-center min-h-0">
         {loadingEpisode && !playUrl ? (
-          <div className="flex flex-col items-center gap-2 text-muted-foreground">
-            <Loader2 className="h-10 w-10 animate-spin" />
-            <span className="text-sm">
+          <div className="flex flex-col items-center gap-3 text-[#B4BBC1]">
+            <Loader2 className="h-8 w-8 animate-spin" strokeWidth={1.7} />
+            <span>
               {transcodeProgress?.active ? transcodeProgress.message : "Loading stream..."}
             </span>
             {transcodeProgress?.active ? (
               <div className="w-[min(26rem,80vw)] pt-1">
-                <div className="h-2 w-full overflow-hidden rounded-full bg-white/20">
-                  <div
-                    className="h-full bg-white/80 transition-[width] duration-300 ease-out"
-                    style={{
-                      width: `${Math.max(
-                        0,
-                        Math.min(100, transcodeProgress.progressPercent ?? 0)
-                      )}%`,
-                    }}
-                  />
-                </div>
-                <div className="mt-1 text-center text-xs text-white/70">
+                <ProgressLine value={(transcodeProgress.progressPercent ?? 0) / 100} />
+                <div className="mt-2 text-center text-[13px]">
                   {transcodeProgress.progressPercent != null
                     ? `${Math.round(transcodeProgress.progressPercent)}%`
                     : "Estimating..."}
@@ -429,10 +449,9 @@ export function WatchVideoPlayerShell({
             ) : null}
           </div>
         ) : streamError && !playUrl ? (
-          <div className="flex flex-col items-center gap-3 text-destructive px-4 text-center">
-            <span className="text-sm">{streamError}</span>
-            <Button type="button" variant="secondary" size="sm" onClick={onRetryStream}>
-              <RefreshCw className="h-4 w-4 mr-2" />
+          <div className="flex max-w-lg flex-col items-center gap-5 px-6 text-center text-white">
+            <span>{streamError}</span>
+            <Button type="button" onClick={onRetryStream}>
               Retry
             </Button>
           </div>
@@ -462,75 +481,68 @@ export function WatchVideoPlayerShell({
               videoRef={videoRef}
               streamRevision={streamRevision}
               preset={shaderPreset}
-              outputResolution={outputResolution}
+              strength={shaderStrength}
+              handleRef={shaderHandleRef}
+              view={shaderView}
+              onViewChange={setShaderView}
+              onStats={setShaderStats}
               onStatusChange={setShaderStatus}
             />
             {qualityWarning ? (
-              <div className="pointer-events-none absolute inset-x-0 bottom-16 z-10 flex justify-center px-4">
-                <div className="flex items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-950/70 px-3 py-1.5 text-xs text-amber-100 shadow-lg backdrop-blur-md">
+              <div className="pointer-events-none absolute inset-x-0 bottom-28 z-10 flex justify-center px-4">
+                <div className="flex items-center gap-2.5 bg-black/75 px-3.5 py-2 text-[13px] text-white">
                   <TriangleAlert className="h-3.5 w-3.5 shrink-0" />
                   <span>{qualityWarning}</span>
                 </div>
               </div>
             ) : null}
             {/*
-              Sits above the control bar (bottom-20 clears it) and above the video
+              Sits above the control bar (bottom-28 clears it) and above the video
               surface, so it stays reachable while the controls are hidden. The
               skin's own -10s / +10s buttons are two small icon buttons in the
               control bar; this is a labelled action that only exists during the
               opening, which is why it is not forced into that row.
             */}
             {canOfferIntroSkip ? (
-              <div className="absolute bottom-20 right-4 z-20">
+              <div className="absolute bottom-28 right-7 z-20">
                 <button
                   type="button"
                   data-skip-intro="1"
                   onClick={onSkipIntro}
                   title={`Jump ${String(INTRO_SKIP_SECONDS)} seconds ahead, past the opening`}
                   aria-label={`Skip intro, jump ${String(INTRO_SKIP_SECONDS)} seconds ahead`}
-                  className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/25 bg-black/65 px-4 py-2 text-sm font-medium text-white shadow-lg backdrop-blur-md transition-colors hover:bg-black/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/70"
+                  className="oa-slant inline-flex h-10 cursor-pointer items-center px-[22px] text-[15px] font-bold text-white outline-none [--oa-slant-border:1.5px_solid_#fff] [--oa-slant-fill-hover:hsl(var(--accent-solid))] [--oa-slant-fill:rgb(0_0_0/0.45)] focus-visible:underline focus-visible:underline-offset-4"
                 >
-                  <SkipForward className="h-4 w-4" aria-hidden="true" />
                   Skip intro
-                  <span className="rounded-full bg-white/15 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white/80">
-                    {formatSkipLength(INTRO_SKIP_SECONDS)}
-                  </span>
                 </button>
               </div>
             ) : null}
             {playbackError ? (
-              <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-black/85 px-4 text-center">
-                <p className="text-sm text-white/90 max-w-md">{playbackError}</p>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={loadingEpisode}
-                  onClick={onRetryStream}
-                >
-                  {loadingEpisode ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <>
-                      <RefreshCw className="h-4 w-4 mr-2" />
-                      Reload stream
-                    </>
-                  )}
+              <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-5 bg-black/85 px-6 text-center">
+                <p className="max-w-lg text-white">{playbackError}</p>
+                <Button type="button" disabled={loadingEpisode} onClick={onRetryStream}>
+                  {loadingEpisode ? <Loader2 className="h-4 w-4 animate-spin" /> : "Reload stream"}
                 </Button>
               </div>
             ) : null}
           </div>
         ) : (
-          <div className="flex flex-col items-center gap-2 text-muted-foreground px-4 text-center">
-            <span className="text-sm">Select an episode to play</span>
+          <div className="flex flex-col items-center gap-2 px-4 text-center text-[#B4BBC1]">
+            <span>Select an episode to play</span>
           </div>
         )}
       </div>
 
       <div
         className={cn(
-          "absolute inset-x-0 top-0 z-20 flex items-center gap-3 px-4 py-3 bg-gradient-to-b from-black/80 via-black/45 to-transparent text-white transition-opacity duration-200",
-          isPlayerUiActive ? "opacity-100" : "opacity-0 pointer-events-none"
+          "absolute inset-x-0 top-0 z-20 flex h-[142px] items-start gap-3 bg-gradient-to-b from-black/80 via-black/40 to-transparent pl-4 pr-6 pt-2 text-white transition-opacity duration-200",
+          // The gradient is tall so the text stays readable, but it must not take
+          // clicks from the picture below the row of controls.
+          "pointer-events-none [&>*]:pointer-events-auto",
+          // Room for the window buttons, which move up here in a narrow window.
+          "max-lg:pr-[150px]",
+          isMac && "pl-[92px]",
+          isPlayerUiActive ? "opacity-100" : "opacity-0 [&>*]:pointer-events-none"
         )}
         onMouseEnter={() => {
           setIsTopChromeHovered(true);
@@ -545,27 +557,35 @@ export function WatchVideoPlayerShell({
           size="icon"
           onClick={onBack}
           aria-label="Back"
-          className="text-white hover:bg-white/15 hover:text-white shrink-0"
+          className="h-11 w-11 shrink-0 text-white [--oa-wipe:rgb(255_255_255/0.15)] hover:text-white"
         >
-          <ArrowLeft className="h-5 w-5" />
+          <ArrowLeft className="!size-5" strokeWidth={1.7} />
         </Button>
-        <span className="text-sm font-medium truncate flex-1 min-w-0">
+        <div className="flex min-w-0 flex-1 flex-col pt-[7px]">
           {showLoading && !hasShowDetails ? (
-            <span className="inline-flex items-center gap-2 text-white/80 font-normal">
-              <Loader2 className="h-4 w-4 animate-spin shrink-0" />
-              Loading show...
+            <span className="inline-flex items-center gap-2 pt-1.5 text-[#B4BBC1]">
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+              Loading show…
             </span>
           ) : (
-            `${displayName} · Episode ${currentEpisode} (${isDub ? "Dub" : "Sub"})`
+            <>
+              <strong className="truncate font-display text-xl leading-[1.3]">{displayName}</strong>
+              <span className="truncate text-sm text-[#B4BBC1]">
+                Episode {currentEpisode}, {isDub ? "dub" : "sub"}
+              </span>
+            </>
           )}
-        </span>
+        </div>
         {showError && !hasShowDetails ? (
-          <span className="text-xs text-red-300 shrink-0 max-w-[200px] truncate" title={showError}>
+          <span
+            className="max-w-[200px] shrink-0 truncate pt-3 text-[13px] text-[#FF9AA2]"
+            title={showError}
+          >
             {showError}
           </span>
         ) : null}
 
-        <div className="flex min-w-0 shrink items-center gap-2">
+        <div className="flex shrink-0 items-center gap-[26px]">
           {availableHosts && availableHosts.length > 1 && onHostSelect ? (
             <Select
               value={currentHost ?? undefined}
@@ -582,18 +602,14 @@ export function WatchVideoPlayerShell({
               disabled={loadingEpisode || switchingHost || (!playUrl && !canSwitchHost)}
             >
               <SelectTrigger
-                className={cn(watchSelectTriggerClass, "w-[152px]")}
+                className={watchSelectTriggerClass}
                 title="Change streaming host — pick one that carries Italian subtitles"
                 data-host-select="trigger"
               >
-                {switchingHost ? (
-                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-white/70" />
-                ) : (
-                  <Server className="h-3.5 w-3.5 shrink-0 text-white/60" />
-                )}
+                {switchingHost ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" /> : null}
                 <SelectValue placeholder="Host" />
               </SelectTrigger>
-              <SelectContent className={watchSelectContentClass}>
+              <SelectContent align="end" className={watchSelectContentClass}>
                 {availableHosts.map((host) => (
                   <SelectItem
                     key={host.id}
@@ -603,7 +619,7 @@ export function WatchVideoPlayerShell({
                   >
                     <span className="flex flex-col gap-0.5">
                       <span>{host.label}</span>
-                      <span className="text-[11px] leading-snug text-white/60">
+                      <span data-note className={watchSelectNoteClass}>
                         {host.id === "animeunity"
                           ? "Italian subtitles guaranteed (burned in)"
                           : "Switch source for this episode"}
@@ -615,60 +631,20 @@ export function WatchVideoPlayerShell({
             </Select>
           ) : null}
           <Select
-            value={outputResolution}
-            onValueChange={(value) => setOutputResolution(value as OutputResolutionId)}
-            onOpenChange={setIsOutputSelectOpen}
-            disabled={!playUrl || shaderPreset === "off"}
-          >
-            <SelectTrigger
-              className={cn(watchSelectTriggerClass, "w-[116px]")}
-              title="Render output resolution"
-            >
-              <Monitor className="h-3.5 w-3.5 shrink-0 text-white/60" />
-              {/* Text only: Radix clones the selected item's content into the
-                  trigger, so carrying the description here would push the
-                  dropdown's two-line layout into the compact trigger. */}
-              <SelectValue placeholder="Output">
-                {OUTPUT_RESOLUTIONS[outputResolution].label}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent className={watchSelectContentClass}>
-              {OUTPUT_RESOLUTION_IDS.map((id) => (
-                <SelectItem key={id} value={id} className={watchSelectItemClass}>
-                  <span className="flex flex-col gap-0.5">
-                    <span>{OUTPUT_RESOLUTIONS[id].label}</span>
-                    <span className="text-[11px] leading-snug text-white/60">
-                      {OUTPUT_RESOLUTIONS[id].description}
-                    </span>
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
             value={shaderPreset}
             onValueChange={(value) => setShaderPreset(value as ShaderPresetId)}
             onOpenChange={setIsShaderSelectOpen}
             disabled={!playUrl}
           >
-            <SelectTrigger
-              className={cn(watchSelectTriggerClass, "w-[132px]")}
-              title="Anime4K shader (WebGPU)"
-            >
-              <Sparkles
-                className={cn(
-                  "h-3.5 w-3.5 shrink-0",
-                  shaderPreset === "off" ? "text-white/50" : "text-emerald-300"
-                )}
-              />
+            <SelectTrigger className={watchSelectTriggerClass} title="Upscaling shader (WebGPU)">
               <SelectValue placeholder="Shader">{SHADER_LABELS[shaderPreset]}</SelectValue>
             </SelectTrigger>
-            <SelectContent className={watchSelectContentClass}>
+            <SelectContent align="end" className={watchSelectContentClass}>
               {SHADER_PRESET_IDS.map((id) => (
                 <SelectItem key={id} value={id} className={watchSelectItemClass}>
                   <span className="flex flex-col gap-0.5">
                     <span>{SHADER_LABELS[id]}</span>
-                    <span className="text-[11px] leading-snug text-white/60">
+                    <span data-note className={watchSelectNoteClass}>
                       {SHADER_PRESETS[id].description}
                     </span>
                   </span>
@@ -676,6 +652,21 @@ export function WatchVideoPlayerShell({
               ))}
             </SelectContent>
           </Select>
+          <button
+            type="button"
+            aria-pressed={isComparing}
+            title="Compare the picture before and after the shader"
+            disabled={shaderStatus.kind !== "active"}
+            onClick={() =>
+              setShaderView((view) => ({
+                ...DEFAULT_SHADER_VIEW,
+                comparing: !view.comparing,
+              }))
+            }
+            className="h-11 text-sm outline-none focus-visible:underline focus-visible:underline-offset-8 disabled:opacity-50 aria-pressed:text-accent-glow"
+          >
+            Compare
+          </button>
           {streamQualities && streamQualities.length > 1 && onQualitySelect ? (
             <Select
               value={selectedQuality ?? streamQualities[0]?.id}
@@ -686,7 +677,7 @@ export function WatchVideoPlayerShell({
               <SelectTrigger className={watchSelectTriggerClass}>
                 <SelectValue placeholder="Quality" />
               </SelectTrigger>
-              <SelectContent className={watchSelectContentClass}>
+              <SelectContent align="end" className={watchSelectContentClass}>
                 {streamQualities.map((quality) => (
                   <SelectItem key={quality.id} value={quality.id} className={watchSelectItemClass}>
                     {quality.label}
@@ -715,23 +706,83 @@ export function WatchVideoPlayerShell({
         </div>
       </div>
 
+      {isComparing ? (
+        <div className="absolute bottom-28 left-7 z-20 flex flex-wrap items-center gap-x-5 gap-y-1 bg-black/75 px-4 py-2 text-white">
+          {SHADER_ZOOM_LEVELS.map((zoom) => (
+            <button
+              key={zoom}
+              type="button"
+              className={shaderToolButtonClass}
+              aria-pressed={shaderView.zoom === zoom}
+              onClick={() => setShaderView((view) => normalizeShaderView({ ...view, zoom }))}
+            >
+              {zoom}x
+            </button>
+          ))}
+          <button
+            type="button"
+            className={shaderToolButtonClass}
+            aria-pressed={shaderView.difference}
+            title="Gray means unchanged; lighter or darker is what the shader altered"
+            onClick={() =>
+              setShaderView((view) => ({
+                ...view,
+                difference: !view.difference,
+              }))
+            }
+          >
+            Show changes
+          </button>
+          {shaderPreset === "artcnn-smart" ? (
+            <label className="flex items-center gap-3 text-[13px] text-white/70">
+              Line sharpness
+              <input
+                type="range"
+                min={SHADER_STRENGTH.min}
+                max={SHADER_STRENGTH.max}
+                step={SHADER_STRENGTH.step}
+                value={shaderStrength}
+                onChange={(event) => setShaderStrength(Number(event.target.value))}
+                className="oa-range !w-28"
+                style={rangeFill(shaderStrength, SHADER_STRENGTH.min, SHADER_STRENGTH.max)}
+              />
+            </label>
+          ) : null}
+          <button
+            type="button"
+            className={cn(shaderToolButtonClass, "flex items-center gap-1.5")}
+            title="Save the source, before and after pictures of this frame"
+            onClick={() => void onSaveComparison()}
+          >
+            <Camera className="h-3.5 w-3.5" />
+            Save frame
+          </button>
+          {captureMessage ? (
+            <span className="text-[13px] text-white/70">{captureMessage}</span>
+          ) : null}
+        </div>
+      ) : null}
+
       {/* Shader status: only rendered when there is something worth telling the
           user (an active pass or a pipeline that could not run). */}
       {playUrl && shaderStatus.kind !== "idle" ? (
         <div
           className={cn(
-            "pointer-events-none absolute bottom-4 left-4 z-20 rounded-lg border px-2.5 py-1 text-[11px] shadow-lg backdrop-blur-md transition-opacity duration-200",
-            shaderStatus.kind === "active"
-              ? "border-emerald-400/30 bg-emerald-950/60 text-emerald-100"
-              : "border-amber-400/30 bg-amber-950/60 text-amber-100",
-            isPlayerUiActive ? "opacity-100" : "opacity-0"
+            "pointer-events-none absolute left-7 z-20 text-[13px] tabular-nums transition-opacity duration-200",
+            // Drawn on the picture with no box, so it brings its own contrast.
+            "text-white [text-shadow:0_0_4px_#000,0_1px_2px_#000]",
+            isPlayerUiActive || isComparing ? "opacity-100" : "opacity-0",
+            // Stacked over the comparison tools, clear of the control bar.
+            isComparing ? "bottom-40" : "bottom-28"
           )}
         >
           {shaderStatus.kind === "active"
             ? `${SHADER_LABELS[shaderStatus.preset]} · ${shaderStatus.output}${
                 shaderStatus.adapter ? ` · ${shaderStatus.adapter}` : ""
-              }`
-            : `Shader unavailable: ${shaderStatus.reason}`}
+              }${shaderStats ? describeShaderCost(shaderStats) : ""}`
+            : shaderStatus.kind === "preparing"
+              ? `Preparing ${SHADER_LABELS[shaderStatus.preset]}...`
+              : `Shader unavailable: ${shaderStatus.reason}`}
         </div>
       ) : null}
     </div>

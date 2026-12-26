@@ -1,11 +1,9 @@
 import React, { useCallback, useEffect, useState } from "react";
 
 import { AniListConnectDialog } from "@/renderer/components/anilist-connect-dialog";
-import { PageHeader } from "@/renderer/components/page-header";
-import { PalettePicker } from "@/renderer/components/palette-picker";
+import { PAGE_CLASS, PageHeader } from "@/renderer/components/page-header";
 import { ThemePicker } from "@/renderer/components/theme-picker";
 import { Button } from "@/renderer/components/ui/button";
-import { Card } from "@/renderer/components/ui/card";
 import {
   Select,
   SelectContent,
@@ -14,6 +12,7 @@ import {
   SelectValue,
 } from "@/renderer/components/ui/select";
 import { Switch } from "@/renderer/components/ui/switch";
+import { cn } from "@/renderer/lib/utils";
 import type { AppUpdateCheckResult } from "@/shared/app-update-types";
 import {
   DEFAULT_STREAM_PROVIDER,
@@ -29,6 +28,54 @@ function openExternalUrl(url: string) {
   } else {
     window.open(url, "_blank", "noopener,noreferrer");
   }
+}
+
+function SettingsSection({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="grid gap-x-10 gap-y-4 border-t border-border pt-[26px] lg:grid-cols-[230px_minmax(0,1fr)]">
+      <h2 className="font-display text-2xl leading-tight">{title}</h2>
+      <div className="flex flex-col gap-8">{children}</div>
+    </section>
+  );
+}
+
+function SettingsRow({
+  title,
+  description,
+  error,
+  children,
+}: {
+  title: string;
+  description: React.ReactNode;
+  error?: string | null;
+  /** The control, on the right. */
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-10">
+      <div className="min-w-0 max-w-[620px]">
+        <h3 className="font-bold">{title}</h3>
+        <p className="text-sm text-muted-foreground">{description}</p>
+        {error ? (
+          <p className="text-sm text-destructive" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </div>
+      <div className="flex shrink-0 items-center gap-3">{children}</div>
+    </div>
+  );
+}
+
+/** What the version row says; `no-releases` is information, not a failure. */
+function updateDescription(loading: boolean, check: AppUpdateCheckResult | null): string {
+  if (loading) return "Checking for updates…";
+  if (!check) return "Version unknown.";
+  const current = `You have version ${check.currentVersion}`;
+  if (check.error === "no-releases") return `${current}. No releases published yet.`;
+  if (check.error) return `${current}.`;
+  if (check.updateAvailable) return `${current}. Version ${check.latestVersion} is available.`;
+  return `${current}, the latest.`;
 }
 
 export function SettingsPage() {
@@ -246,266 +293,178 @@ export function SettingsPage() {
     }
   }, []);
 
+  const anilistConnected = Boolean(anilistStatus?.connected);
+  const updateError =
+    !updateLoading && updateCheck?.error && updateCheck.error !== "no-releases"
+      ? `Could not check for updates (${updateCheck.error}).`
+      : null;
+
   return (
-    <div className="oa-page-enter w-full max-w-[1600px] mx-auto flex flex-col gap-6 p-6 md:p-8">
+    <div className={cn(PAGE_CLASS, "gap-10")}>
       <PageHeader title="Settings" description="Account, playback and appearance." />
 
-      <Card as="section" className="p-5 flex flex-col gap-4">
-        <div className="space-y-1 min-w-0">
-          <h2 className="text-sm font-medium">App version</h2>
-          <p className="text-sm text-muted-foreground">
-            Compared with the latest release on GitHub.
-          </p>
-        </div>
+      <SettingsSection title="Appearance">
+        <SettingsRow title="Theme" description="Night, day, or whatever your system uses.">
+          <ThemePicker />
+        </SettingsRow>
+      </SettingsSection>
 
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm sm:max-w-md">
-            <dt className="text-muted-foreground">Current</dt>
-            <dd className="font-mono tabular-nums">
-              {updateLoading ? "…" : (updateCheck?.currentVersion ?? "—")}
-            </dd>
-            <dt className="text-muted-foreground">Latest</dt>
-            <dd className="font-mono tabular-nums">
-              {updateLoading ? "…" : (updateCheck?.latestVersion ?? "—")}
-            </dd>
-          </dl>
+      <SettingsSection title="AniList">
+        <SettingsRow
+          title="Account"
+          description={
+            anilistStatusLoading
+              ? "Checking…"
+              : anilistStatus?.connected
+                ? `Signed in as ${anilistStatus.username}.`
+                : "Not connected. Connect it to sync your list, bookmarks and progress."
+          }
+          error={anilistError}
+        >
+          {anilistConnected ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={anilistStatusLoading || anilistDisconnectBusy}
+              onClick={() => {
+                void onAnilistDisconnect();
+              }}
+            >
+              {anilistDisconnectBusy ? "Disconnecting…" : "Disconnect"}
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              disabled={anilistStatusLoading}
+              onClick={() => {
+                setAnilistConnectOpen(true);
+              }}
+            >
+              Connect
+            </Button>
+          )}
+        </SettingsRow>
 
-          <Button
-            type="button"
-            className="sm:shrink-0 w-full sm:w-auto"
-            disabled={updateLoading || !updateCheck?.updateAvailable || !updateCheck.releaseUrl}
-            onClick={onUpdateClick}
-          >
-            Update
-          </Button>
-        </div>
-
-        {/*
-          `no-releases` means the repository is reachable but has not published a
-          release yet. That is worth telling the user, but it is not a failure —
-          showing it in red alongside real errors made a healthy app look broken.
-        */}
-        {updateCheck?.error === "no-releases" ? (
-          <p className="text-sm text-muted-foreground">
-            No releases published yet, so there is nothing to compare against.
-          </p>
-        ) : updateCheck?.error ? (
-          <p className="text-sm text-destructive" role="alert">
-            Could not check for updates ({updateCheck.error}).
-          </p>
-        ) : null}
-      </Card>
-
-      <Card as="section" className="p-5 flex flex-col gap-6">
-        <div className="space-y-1 min-w-0">
-          <h2 className="text-sm font-medium">Integrations</h2>
-          <p className="text-sm text-muted-foreground">
-            Connect to third-party services to keep track of your watch list, bookmarks, and more.
-          </p>
-        </div>
-
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-1 min-w-0 max-w-xl">
-            <h3 className="text-sm font-medium">AniList</h3>
-            {anilistError && (
-              <p className="text-sm text-destructive" role="alert">
-                {anilistError}
-              </p>
-            )}
-            <p className="text-sm text-muted-foreground">
-              {anilistStatusLoading
-                ? "…"
-                : anilistStatus?.connected && anilistStatus.username
-                  ? `Signed in as ${anilistStatus.username}.`
-                  : "Not connected."}
-            </p>
-          </div>
-          <div className="flex flex-col gap-2 sm:items-end sm:shrink-0 w-full sm:w-auto">
-            <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-              <Button
-                type="button"
-                className="w-full sm:w-auto"
-                disabled={
-                  anilistStatusLoading || anilistDisconnectBusy || Boolean(anilistStatus?.connected)
-                }
-                onClick={() => {
-                  setAnilistConnectOpen(true);
-                }}
-              >
-                Connect
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full sm:w-auto"
-                disabled={
-                  anilistStatusLoading || anilistDisconnectBusy || !anilistStatus?.connected
-                }
-                onClick={() => {
-                  void onAnilistDisconnect();
-                }}
-              >
-                {anilistDisconnectBusy ? "Disconnecting…" : "Disconnect"}
-              </Button>
-            </div>
-          </div>
-        </div>
-
-        <AniListConnectDialog
-          open={anilistConnectOpen}
-          onOpenChange={setAnilistConnectOpen}
-          onConnected={() => {
-            void refreshAnilistStatus();
-          }}
-        />
-
-        <div className="flex flex-col gap-4 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1 min-w-0">
-            <h3 className="text-sm font-medium">Track new seasons automatically</h3>
-            <p className="text-sm text-muted-foreground">
-              AniList does not link seasons together, so a sequel can be airing without ever
-              appearing here. When this is on, announced and currently-airing sequels of shows you
-              have completed or are watching are added to your list as <em>Planning</em>.
-            </p>
-          </div>
+        <SettingsRow
+          title="Track new seasons automatically"
+          description={
+            <>
+              Adds announced and currently-airing sequels of shows you have completed or are
+              watching to your list as <em>Planning</em>. AniList does not link seasons together, so
+              without this a sequel can be airing and never appear here.
+            </>
+          }
+        >
           <Switch
-            className="sm:shrink-0"
             checked={autoAddSequels}
-            disabled={autoAddLoading || autoAddBusy || !anilistStatus?.connected}
+            disabled={autoAddLoading || autoAddBusy || !anilistConnected}
             onCheckedChange={(checked) => {
               void onAutoAddChange(checked);
             }}
             aria-label="Add new seasons to my AniList list automatically"
           />
-        </div>
-      </Card>
+        </SettingsRow>
+      </SettingsSection>
 
-      <Card
-        as="section"
-        className="p-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
-      >
-        <div className="space-y-1 min-w-0">
-          <h2 className="text-sm font-medium">Incognito mode</h2>
-          <p className="text-sm text-muted-foreground">
-            When enabled, watching does not update local history or AniList progress.
-          </p>
-        </div>
-        <Switch
-          checked={incognitoEnabled}
-          disabled={incognitoLoading || incognitoBusy}
-          onCheckedChange={(checked) => {
-            void onIncognitoChange(checked);
-          }}
-          aria-label="Incognito mode"
-          className="sm:shrink-0"
-        />
-      </Card>
+      <AniListConnectDialog
+        open={anilistConnectOpen}
+        onOpenChange={setAnilistConnectOpen}
+        onConnected={() => {
+          void refreshAnilistStatus();
+        }}
+      />
 
-      <Card
-        as="section"
-        className="p-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
-      >
-        <div className="space-y-1 min-w-0">
-          <h2 className="text-sm font-medium">Watch history</h2>
-          <p className="text-sm text-muted-foreground">
-            Clear saved playback progress for Continue watching on this device.
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          className="sm:shrink-0 w-full sm:w-auto text-destructive hover:text-destructive border-destructive/40 hover:bg-destructive/10"
-          disabled={watchHistoryLoading || !hasWatchHistory || clearHistoryBusy}
-          onClick={() => {
-            void onClearWatchHistory();
-          }}
+      <SettingsSection title="Playback">
+        <SettingsRow
+          title="Streaming provider"
+          description="The source used for search, episodes and playback."
         >
-          Clear history
-        </Button>
-      </Card>
-
-      <Card
-        as="section"
-        className="p-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
-      >
-        <div className="space-y-1 min-w-0">
-          <h2 className="text-sm font-medium">Streaming provider</h2>
-          <p className="text-sm text-muted-foreground">
-            Choose which upstream source is used for search, episodes, and playback.
-          </p>
-        </div>
-        <Select
-          value={activeStreamProvider}
-          onValueChange={(value) => {
-            if (isStreamProviderName(value)) {
-              void onStreamProviderChange(value);
+          <Select
+            value={activeStreamProvider}
+            onValueChange={(value) => {
+              if (isStreamProviderName(value)) {
+                void onStreamProviderChange(value);
+              }
+            }}
+            disabled={
+              streamProviderLoading || streamProviderBusy || enabledStreamProviders.length === 0
             }
-          }}
-          disabled={
-            streamProviderLoading || streamProviderBusy || enabledStreamProviders.length === 0
-          }
+          >
+            <SelectTrigger data-provider-select="trigger" aria-label="Streaming provider">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent align="end">
+              {enabledStreamProviders.map((provider) => (
+                <SelectItem key={provider} value={provider} data-provider-option={provider}>
+                  {STREAM_PROVIDER_LABELS[provider]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingsRow>
+
+        <SettingsRow
+          title="Incognito mode"
+          description="While it is on, watching does not update local history or AniList progress."
         >
-          <SelectTrigger className="sm:shrink-0 w-full sm:w-[220px]" data-provider-select="trigger">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {enabledStreamProviders.map((provider) => (
-              <SelectItem key={provider} value={provider} data-provider-option={provider}>
-                {STREAM_PROVIDER_LABELS[provider]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Card>
+          <Switch
+            checked={incognitoEnabled}
+            disabled={incognitoLoading || incognitoBusy}
+            onCheckedChange={(checked) => {
+              void onIncognitoChange(checked);
+            }}
+            aria-label="Incognito mode"
+          />
+        </SettingsRow>
 
-      <Card as="section" className="p-5 flex flex-col gap-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1 min-w-0">
-            <h2 className="text-sm font-medium">Theme</h2>
-            <p className="text-sm text-muted-foreground">Light, dark, or match your system.</p>
-          </div>
-          <ThemePicker className="sm:shrink-0" />
-        </div>
-
-        <div className="flex flex-col gap-3">
-          <div className="space-y-1 min-w-0">
-            <h3 className="text-sm font-medium">Colour palette</h3>
-            <p className="text-sm text-muted-foreground">
-              Recolours the interface. Works on top of the light or dark setting above.
-            </p>
-          </div>
-          <PalettePicker />
-        </div>
-      </Card>
-
-      <Card
-        as="section"
-        className="p-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
-      >
-        <div className="space-y-1 min-w-0">
-          <h2 className="text-sm font-medium">Logs</h2>
-          <p className="text-sm text-muted-foreground">
-            Open the local log folder to share when reporting issues. Logs older than 30 days are
-            removed automatically.
-          </p>
-          {openLogsError && (
-            <p className="text-sm text-destructive" role="alert">
-              {openLogsError}
-            </p>
-          )}
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          className="sm:shrink-0 w-full sm:w-auto"
-          disabled={openLogsBusy}
-          onClick={() => {
-            void onOpenLogsDirectory();
-          }}
+        <SettingsRow
+          title="Watch history"
+          description="Clears the playback progress saved on this device."
         >
-          {openLogsBusy ? "Opening…" : "Open"}
-        </Button>
-      </Card>
+          <Button
+            type="button"
+            variant="outline"
+            className="text-destructive hover:border-destructive"
+            disabled={watchHistoryLoading || !hasWatchHistory || clearHistoryBusy}
+            onClick={() => {
+              void onClearWatchHistory();
+            }}
+          >
+            Clear history
+          </Button>
+        </SettingsRow>
+      </SettingsSection>
+
+      <SettingsSection title="App">
+        <SettingsRow
+          title="Version"
+          description={updateDescription(updateLoading, updateCheck)}
+          error={updateError}
+        >
+          {updateCheck?.updateAvailable && updateCheck.releaseUrl ? (
+            <Button type="button" disabled={updateLoading} onClick={onUpdateClick}>
+              Update
+            </Button>
+          ) : null}
+        </SettingsRow>
+
+        <SettingsRow
+          title="Logs"
+          description="The folder to share when reporting a problem. Logs older than 30 days are removed automatically."
+          error={openLogsError}
+        >
+          <Button
+            type="button"
+            variant="outline"
+            disabled={openLogsBusy}
+            onClick={() => {
+              void onOpenLogsDirectory();
+            }}
+          >
+            {openLogsBusy ? "Opening…" : "Open folder"}
+          </Button>
+        </SettingsRow>
+      </SettingsSection>
     </div>
   );
 }

@@ -2,36 +2,38 @@ import React from "react";
 import { Outlet, useLocation } from "react-router-dom";
 
 import { AppFooter } from "@/renderer/components/app-footer";
-import { AppSidebar } from "@/renderer/components/sidebar/app-sidebar";
+import { NavMain } from "@/renderer/components/sidebar/nav-main";
 import { Titlebar } from "@/renderer/components/titlebar";
-import { SidebarInset, SidebarProvider } from "@/renderer/components/ui/sidebar";
-import { cn } from "@/renderer/lib/utils";
 
 export default function SidebarLayout() {
   const { pathname } = useLocation();
-  const isWatchPage = pathname === "/watch";
+
+  /*
+   * The player takes the whole window. It draws its own back button, and its
+   * episode panel carries the window controls and the area to drag it by.
+   */
+  if (pathname === "/watch") {
+    return (
+      <main className="oa-nav-player flex h-screen flex-col overflow-hidden">
+        <Outlet />
+      </main>
+    );
+  }
 
   return (
-    <SidebarProvider open={false}>
-      <Titlebar className="border-border border-b" />
-      <AppSidebar />
-      {/*
-        The inset must stay transparent, not `bg-background`. The ambient palette
-        wash is painted on `body::before`; an opaque fill here (which is what the
-        sidebar primitive ships with) sat on top of it and cancelled the effect,
-        so every palette looked like the same flat black.
-      */}
-      <SidebarInset className="bg-transparent pt-12 overflow-x-hidden flex flex-col h-screen overflow-hidden">
+    <div className="flex h-screen flex-col overflow-hidden">
+      <Titlebar />
+      <div className="relative min-h-0 flex-1">
+        <NavMain />
+        {/* Keyed so a new page starts from the top instead of the old scroll offset. */}
         <main
-          className={cn(
-            "flex-1 min-h-0",
-            isWatchPage ? "flex flex-col overflow-hidden" : "overflow-y-auto"
-          )}
+          key={pathname}
+          className="oa-nav-page ml-[76px] flex h-full flex-col overflow-y-auto overflow-x-hidden"
         >
           <Outlet />
-          {!isWatchPage ? <AppFooter /> : null}
+          <AppFooter />
         </main>
-      </SidebarInset>
-    </SidebarProvider>
+      </div>
+    </div>
   );
 }

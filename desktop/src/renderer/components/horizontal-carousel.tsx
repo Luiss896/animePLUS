@@ -56,7 +56,10 @@ export function HorizontalCarousel({ items, children, pageSize = 6 }: Horizontal
       }
 
       const amount = step * pageSize;
-      el.scrollBy({ left: direction === "left" ? -amount : amount, behavior: "smooth" });
+      el.scrollBy({
+        left: direction === "left" ? -amount : amount,
+        behavior: "smooth",
+      });
     },
     [pageSize]
   );
@@ -75,7 +78,7 @@ export function HorizontalCarousel({ items, children, pageSize = 6 }: Horizontal
         <div
           ref={scrollRef}
           onScroll={updateScrollState}
-          className="flex gap-3 overflow-x-auto pb-2 scroll-smooth px-8 scrollbar-none -mx-8"
+          className="-mx-1 flex gap-6 overflow-x-auto scroll-smooth px-1 py-1 scrollbar-none"
         >
           {items ? items.map((item) => <ShowCard key={item.id} item={item} />) : children}
         </div>
@@ -85,7 +88,7 @@ export function HorizontalCarousel({ items, children, pageSize = 6 }: Horizontal
             type="button"
             aria-label="Scroll left"
             onClick={() => scrollByPage("left")}
-            className="absolute left-2 top-[calc(50%)] -translate-y-1/2 z-10 inline-flex h-12 w-8 items-center justify-center rounded-md bg-background/80 border border-border shadow-sm backdrop-blur hover:bg-background transition-colors"
+            className="oa-slant absolute -left-3 top-[30%] z-10 inline-flex h-12 w-9 items-center justify-center text-foreground [--oa-slant-fill-hover:hsl(var(--accent))] [--oa-slant-fill:hsl(var(--popover))]"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -96,7 +99,7 @@ export function HorizontalCarousel({ items, children, pageSize = 6 }: Horizontal
             type="button"
             aria-label="Scroll right"
             onClick={() => scrollByPage("right")}
-            className="absolute right-2 top-[calc(50%)] -translate-y-1/2 z-10 inline-flex h-12 w-8 items-center justify-center rounded-md bg-background/80 border border-border shadow-sm backdrop-blur hover:bg-background transition-colors"
+            className="oa-slant absolute -right-3 top-[30%] z-10 inline-flex h-12 w-9 items-center justify-center text-foreground [--oa-slant-fill-hover:hsl(var(--accent))] [--oa-slant-fill:hsl(var(--popover))]"
           >
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </button>

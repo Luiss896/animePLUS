@@ -4,26 +4,17 @@ import * as React from "react";
 import { cn } from "@/renderer/lib/utils";
 
 /**
- * Surface primitive.
+ * Grouping primitive.
  *
- * Card styling used to be duplicated as a literal
- * `rounded-xl border border-border p-5` in ~20 places, which meant every visual
- * tweak had to be repeated and inevitably drifted. This centralises the surface,
- * so the theme work has a single place to act on.
- *
- * The `interactive` variant is what gives the app its hover life; it pairs a
- * raised border with a subtle lift. Lift/colour transitions are driven by the
- * theme tokens in `styles/global.css`, so they follow the selected palette
- * instead of being hardcoded per component.
+ * Koma has no boxes: a card is only spacing, with no border, fill or shadow. The
+ * `muted` variant is the exception, a filled block for a notice that must stand
+ * apart from the page around it.
  */
-const cardVariants = cva("rounded-xl border border-border bg-card text-card-foreground", {
+const cardVariants = cva("text-card-foreground", {
   variants: {
     variant: {
       default: "",
-      /** Outlined-only surface; no background fill. */
-      outline: "bg-transparent",
-      /** Quiet surface for nested/secondary content. */
-      muted: "bg-muted/40",
+      muted: "rounded bg-muted",
     },
     padding: {
       none: "",
@@ -31,15 +22,10 @@ const cardVariants = cva("rounded-xl border border-border bg-card text-card-fore
       default: "p-5",
       lg: "p-6",
     },
-    interactive: {
-      true: "oa-interactive-card",
-      false: "",
-    },
   },
   defaultVariants: {
     variant: "default",
-    padding: "default",
-    interactive: false,
+    padding: "none",
   },
 });
 
@@ -56,14 +42,10 @@ export interface CardProps
 }
 
 const Card = React.forwardRef<HTMLDivElement, CardProps>(
-  ({ className, variant, padding, interactive, as: As = "div", ...props }, ref) => {
+  ({ className, variant, padding, as: As = "div", ...props }, ref) => {
     const Comp = As as React.ElementType;
     return (
-      <Comp
-        ref={ref}
-        className={cn(cardVariants({ variant, padding, interactive }), className)}
-        {...props}
-      />
+      <Comp ref={ref} className={cn(cardVariants({ variant, padding }), className)} {...props} />
     );
   }
 );
@@ -82,11 +64,7 @@ CardHeader.displayName = "CardHeader";
 
 const CardTitle = React.forwardRef<HTMLHeadingElement, React.HTMLAttributes<HTMLHeadingElement>>(
   ({ className, ...props }, ref) => (
-    <h2
-      ref={ref}
-      className={cn("text-sm font-medium leading-none tracking-tight", className)}
-      {...props}
-    />
+    <h2 ref={ref} className={cn("font-display text-[22px] leading-tight", className)} {...props} />
   )
 );
 CardTitle.displayName = "CardTitle";
@@ -95,7 +73,7 @@ const CardDescription = React.forwardRef<
   HTMLParagraphElement,
   React.HTMLAttributes<HTMLParagraphElement>
 >(({ className, ...props }, ref) => (
-  <p ref={ref} className={cn("text-sm text-muted-foreground", className)} {...props} />
+  <p ref={ref} className={cn("text-muted-foreground", className)} {...props} />
 ));
 CardDescription.displayName = "CardDescription";
 

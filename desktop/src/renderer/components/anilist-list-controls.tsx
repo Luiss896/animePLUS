@@ -30,7 +30,11 @@ interface AniListListControlsProps {
 
 function todayFuzzyDate() {
   const now = new Date();
-  return { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
+  return {
+    year: now.getFullYear(),
+    month: now.getMonth() + 1,
+    day: now.getDate(),
+  };
 }
 
 export function AniListListControls({
@@ -121,8 +125,8 @@ export function AniListListControls({
   if (!anilistStatus.connected) {
     return (
       <>
-        <div className={cn("flex flex-wrap items-center gap-2", className)}>
-          <Button type="button" variant="outline" size="sm" onClick={openConnect}>
+        <div className={cn("flex flex-wrap items-center gap-3", className)}>
+          <Button type="button" variant="ghost" className="px-2" onClick={openConnect}>
             <ListPlus className="h-4 w-4" />
             Connect AniList
           </Button>
@@ -132,13 +136,13 @@ export function AniListListControls({
     );
   }
 
-  const listLabel = currentStatus ? ANILIST_LIST_STATUS_LABELS[currentStatus] : "Add to List";
+  const listLabel = currentStatus ? ANILIST_LIST_STATUS_LABELS[currentStatus] : "Add to list";
 
   return (
-    <div className={cn("flex flex-wrap items-center gap-2", className)}>
+    <div className={cn("flex flex-wrap items-center gap-3", className)}>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button type="button" variant="outline" size="sm" disabled={listLoading}>
+          <Button type="button" variant="ghost" className="px-2" disabled={listLoading}>
             {listLoading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
@@ -165,7 +169,7 @@ export function AniListListControls({
                 onSelect={() => void handleRemoveFromList()}
                 className="text-destructive focus:text-destructive"
               >
-                Remove from List
+                Remove from list
               </DropdownMenuItem>
             </>
           )}
@@ -174,23 +178,18 @@ export function AniListListControls({
 
       <Button
         type="button"
-        variant="outline"
+        variant="ghost"
         size="icon"
         onClick={() => void handleToggleFavourite()}
         disabled={favLoading}
         aria-pressed={favourite}
         aria-label={favourite ? "Remove from favourites" : "Add to favourites"}
-        className={cn(
-          "h-9 w-9 shrink-0",
-          favourite
-            ? "border-red-500 bg-red-600 text-white hover:bg-red-700 hover:text-white"
-            : "border-red-500/60 text-red-500 hover:border-red-500 hover:bg-red-500/10 hover:text-red-600"
-        )}
+        className={favourite ? "text-accent-glow" : undefined}
       >
         {favLoading ? (
           <Loader2 className="h-4 w-4 animate-spin" />
         ) : (
-          <Heart className={cn("h-4 w-4", favourite ? "fill-current" : "text-red-500")} />
+          <Heart className={favourite ? "oa-beat fill-current" : undefined} />
         )}
       </Button>
     </div>

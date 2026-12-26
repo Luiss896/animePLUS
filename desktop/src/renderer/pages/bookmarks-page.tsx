@@ -1,11 +1,14 @@
-import { Heart, List } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useAniListConnectDialog } from "@/renderer/components/anilist-connect-dialog";
-import { SHOW_GRID_CLASS, ShowGrid } from "@/renderer/components/show-grid";
-import { Badge } from "@/renderer/components/ui/badge";
-import { PageHeader } from "@/renderer/components/page-header";
+import {
+  COVER_ASPECT_CLASS,
+  SHOW_GRID_CLASS,
+  ShowGrid,
+  type ShowCardItem,
+} from "@/renderer/components/show-grid";
+import { PAGE_CLASS, PageHeader } from "@/renderer/components/page-header";
 import { Button } from "@/renderer/components/ui/button";
 import { Skeleton } from "@/renderer/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/renderer/components/ui/tabs";
@@ -16,6 +19,7 @@ import {
   anilistMediaTitle,
   resolveProviderForAniListMedia,
 } from "@/renderer/lib/anilist-helpers";
+import { cn } from "@/renderer/lib/utils";
 import type {
   AniListFavouriteMedia,
   AniListListEntry,
@@ -37,39 +41,33 @@ function BookmarksGridSkeleton() {
   return (
     <div className={SHOW_GRID_CLASS} aria-busy="true" aria-label="Loading bookmarks">
       {Array.from({ length: GRID_SKELETON_COUNT }, (_, i) => (
-        <div key={i} className="w-full min-w-0">
-          <Skeleton className="w-full aspect-[2/3] rounded-2xl" />
-        </div>
+        <Skeleton key={i} className={cn("w-full", COVER_ASPECT_CLASS)} />
       ))}
     </div>
   );
 }
 
-function listEntryBadges(entry: AniListListEntry): React.ReactNode {
-  const badges: React.ReactNode[] = [];
+/** Second line and progress of a list entry: "Episode 3 of 12", "Rewatching, …". */
+function listEntryDetails(entry: AniListListEntry): Pick<ShowCardItem, "subtitle" | "progress"> {
+  const total = entry.media.episodes;
+  const parts: string[] = [];
+  if (entry.status === "REPEATING") parts.push("Rewatching");
   if (entry.progress > 0) {
-    const total = entry.media.episodes;
-    badges.push(
-      <Badge key="progress" variant="glass" className="text-white text-xs">
-        {total ? `Ep ${entry.progress}/${total}` : `Ep ${entry.progress}`}
-      </Badge>
-    );
+    parts.push(total ? `Episode ${entry.progress} of ${total}` : `Episode ${entry.progress}`);
+  } else if (total) {
+    parts.push(`${total} episodes`);
   }
-  if (entry.status === "REPEATING") {
-    badges.push(
-      <Badge key="rewatch" variant="glass" className="text-white text-xs">
-        Rewatching
-      </Badge>
-    );
-  }
-  return badges;
+  return {
+    subtitle: parts.length > 0 ? parts.join(", ") : undefined,
+    progress: entry.progress > 0 && total ? entry.progress / total : undefined,
+  };
 }
 
 function mediaToCardItem(
   media: AniListListMedia,
-  badges: React.ReactNode,
+  details: Pick<ShowCardItem, "subtitle" | "progress">,
   onNavigate: (media: AniListListMedia) => void
-) {
+): ShowCardItem {
   const rating =
     media.averageScore != null ? Number((media.averageScore / 10).toFixed(1)) : undefined;
   return {
@@ -77,15 +75,18 @@ function mediaToCardItem(
     title: anilistMediaTitle(media),
     coverUrl: anilistCoverUrl(media),
     rating,
-    badges,
+    ...details,
     onClick: () => onNavigate(media),
   };
 }
 
 export function BookmarksPage() {
   const navigate = useNavigate();
-  const { status: anilistStatus, loading: statusLoading, refresh: refreshAniListStatus } =
-    useAniListStatus();
+  const {
+    status: anilistStatus,
+    loading: statusLoading,
+    refresh: refreshAniListStatus,
+  } = useAniListStatus();
   const { dialog: connectDialog, openConnect } = useAniListConnectDialog(() => {
     void refreshAniListStatus();
   });
@@ -149,7 +150,7 @@ export function BookmarksPage() {
 
   if (statusLoading) {
     return (
-      <div className="mx-auto w-full max-w-[1600px] p-6 md:p-8">
+      <div className={PAGE_CLASS}>
         <BookmarksGridSkeleton />
       </div>
     );
@@ -158,16 +159,12 @@ export function BookmarksPage() {
   if (!anilistStatus.connected) {
     return (
       <>
-        <div className="mx-auto flex w-full max-w-[1600px] flex-col items-center justify-center gap-4 p-8 text-center">
-          <List className="h-10 w-10 text-muted-foreground" aria-hidden />
-          <div className="space-y-2">
-            <h1 className="text-xl font-semibold">Bookmarks</h1>
-            <p className="max-w-md text-sm text-muted-foreground">
-              Connect your AniList account to sync your watching, planning, completed, and liked
-              anime.
-            </p>
-          </div>
-          <Button type="button" onClick={openConnect}>
+        <div className={cn(PAGE_CLASS, "gap-7")}>
+          <PageHeader
+            title="Bookmarks"
+            description="Connect your AniList account to sync your watching, planning, completed, and liked anime."
+          />
+          <Button type="button" size="lg" className="ml-1 w-fit" onClick={openConnect}>
             Connect AniList
           </Button>
         </div>
@@ -177,17 +174,12 @@ export function BookmarksPage() {
   }
 
   const listItems = entries.map((entry) =>
-    mediaToCardItem(entry.media, listEntryBadges(entry), handleNavigate)
+    mediaToCardItem(entry.media, listEntryDetails(entry), handleNavigate)
   );
   const likeItems = favourites.map((media) =>
     mediaToCardItem(
       media,
-      media.isFavourite ? (
-        <Badge variant="glass" className="text-white text-xs">
-          <Heart className="mr-1 h-3 w-3 fill-current" />
-          Liked
-        </Badge>
-      ) : null,
+      { subtitle: media.episodes ? `${media.episodes} episodes` : undefined },
       handleNavigate
     )
   );
@@ -195,12 +187,8 @@ export function BookmarksPage() {
   const isEmpty = !loading && activeItems.length === 0;
 
   return (
-    <div className="oa-page-enter mx-auto w-full max-w-[1600px] p-6 md:p-8">
-      <PageHeader
-        title="Bookmarks"
-        description="Shows you saved to watch later."
-        className="mb-6"
-      />
+    <div className={cn(PAGE_CLASS, "gap-5")}>
+      <PageHeader title="Bookmarks" description="Your AniList list." />
 
       <Tabs
         value={activeTab}
@@ -215,31 +203,28 @@ export function BookmarksPage() {
           }
         }}
       >
-        <TabsList className="mb-6">
+        <TabsList className="mb-7">
           <TabsTrigger value="watching">{ANILIST_LIST_STATUS_LABELS.CURRENT}</TabsTrigger>
           <TabsTrigger value="planning">{ANILIST_LIST_STATUS_LABELS.PLANNING}</TabsTrigger>
           <TabsTrigger value="completed">{ANILIST_LIST_STATUS_LABELS.COMPLETED}</TabsTrigger>
-          <TabsTrigger value="likes">
-            <Heart className="mr-1.5 h-3.5 w-3.5" />
-            Likes
-          </TabsTrigger>
+          <TabsTrigger value="likes">Likes</TabsTrigger>
         </TabsList>
 
         {error && (
-          <p className="mb-4 text-sm text-destructive" role="alert">
+          <p className="mb-4 text-destructive" role="alert">
             {error}
           </p>
         )}
 
         {navigatingId != null && (
-          <p className="mb-4 text-sm text-muted-foreground">Finding stream source…</p>
+          <p className="mb-4 text-muted-foreground">Finding stream source…</p>
         )}
 
         <TabsContent value={activeTab} className="mt-0">
           {loading ? (
             <BookmarksGridSkeleton />
           ) : isEmpty ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-muted-foreground">
               {activeTab === "likes"
                 ? "No liked anime yet. Favourite shows from their details page."
                 : `No anime in ${activeTab === "watching" ? "your watching list" : activeTab === "planning" ? "your planning list" : "your completed list"}.`}

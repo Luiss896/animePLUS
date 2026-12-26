@@ -66,13 +66,13 @@ export function TitlebarNavSearchHelper() {
   const isOnSearchPage = location.pathname === "/search";
 
   return (
-    <div className="flex justify-start pl-1">
-      <div className="flex items-center max-w-xl w-full clickable gap-1">
+    <div className="flex min-w-0 pl-6">
+      <div className="clickable flex min-w-0 items-center gap-1">
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          className="h-7 w-7"
+          className="h-9 w-9 text-muted-foreground"
           onClick={handleBack}
           disabled={!canGoBack}
           aria-label="Go back"
@@ -83,7 +83,7 @@ export function TitlebarNavSearchHelper() {
           type="button"
           variant="ghost"
           size="icon"
-          className="h-7 w-7"
+          className="h-9 w-9 text-muted-foreground"
           onClick={handleForward}
           disabled={!canGoForward}
           aria-label="Go forward"
@@ -93,14 +93,15 @@ export function TitlebarNavSearchHelper() {
 
         {!isOnSearchPage && (
           <form onSubmit={handleSearchSubmit}>
-            <div className="relative w-full min-w-[360px]">
-              <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+            <div className="relative ml-2 w-[340px]">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
               <Input
                 type="text"
-                placeholder="Search"
+                placeholder="Search anime"
+                aria-label="Search anime"
                 value={searchText}
                 onChange={(event) => setSearchText(event.target.value)}
-                className="h-8 pl-7 text-xs bg-muted/70 focus-visible:ring-1"
+                className="h-9 pl-10 text-sm"
               />
             </div>
           </form>

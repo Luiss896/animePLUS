@@ -1,19 +1,14 @@
-import { Check, Copy, Globe, Link2, LogOut, PartyPopper, Users, Wifi } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
 
-import { Badge } from "@/renderer/components/ui/badge";
+import { HalftoneImage } from "@/renderer/components/koma/halftone-image";
+import { PAGE_CLASS, PageHeader } from "@/renderer/components/page-header";
 import { Button } from "@/renderer/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/renderer/components/ui/card";
 import { Input } from "@/renderer/components/ui/input";
 import { Textarea } from "@/renderer/components/ui/textarea";
 import { SectionHeading } from "@/renderer/components/section-heading";
 import { useWatchParty } from "@/renderer/features/watch-party/party-provider";
+import { useWelcomeRecentlyWatched } from "@/renderer/hooks/use-welcome-recently-watched";
 import { cn } from "@/renderer/lib/utils";
 
 /**
@@ -49,11 +44,46 @@ function statusLabel(state: string): { text: string; tone: Tone } {
 }
 
 const TONE_CLASS: Record<Tone, string> = {
-  muted: "bg-muted text-muted-foreground",
-  ok: "bg-emerald-500 text-white",
-  warn: "bg-amber-500 text-white",
-  bad: "bg-destructive text-white",
+  muted: "bg-muted-foreground",
+  ok: "bg-accent-glow",
+  warn: "bg-foreground animate-pulse",
+  bad: "bg-destructive",
 };
+
+const fieldLabelClass = "flex flex-col gap-[7px] text-sm text-muted-foreground";
+const codeClass = "font-mono text-[13px] leading-relaxed";
+
+/** Three panels from what you watched last, as the page's opening picture. */
+function PartyPanels() {
+  const { recentlyWatched } = useWelcomeRecentlyWatched();
+  const images = recentlyWatched
+    .map((entry) => entry.episode.thumbnail)
+    .filter((src): src is string => Boolean(src))
+    .slice(0, 3);
+  if (images.length < 3) return null;
+
+  return (
+    <div aria-hidden="true" className="flex h-[180px]">
+      {images.map((src, index) => {
+        const left = index === 0 ? 0 : 30;
+        const right = index === images.length - 1 ? 0 : 30;
+        return (
+          <div
+            key={`${index}-${src}`}
+            className="group/koma relative flex-1 bg-paper"
+            style={{
+              marginLeft: index === 0 ? 0 : -20,
+              flexGrow: index === 1 ? 1.25 : 1,
+              clipPath: `polygon(${left}px 0, 100% 0, calc(100% - ${right}px) 100%, 0 100%)`,
+            }}
+          >
+            <HalftoneImage src={src} />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 /** Copy button with a short confirmation, shared by every code on the page. */
 function CopyButton({ label, value }: { label: string; value: string }) {
@@ -68,18 +98,8 @@ function CopyButton({ label, value }: { label: string; value: string }) {
     }
   }, [value]);
   return (
-    <Button
-      type="button"
-      variant="secondary"
-      size="sm"
-      onClick={() => void copy()}
-      data-party-copy={label}
-    >
-      {copied ? (
-        <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-500" />
-      ) : (
-        <Copy className="mr-1.5 h-3.5 w-3.5" />
-      )}
+    <Button type="button" variant="outline" onClick={() => void copy()} data-party-copy={label}>
+      {copied ? <Check className="text-accent-glow" /> : <Copy />}
       {copied ? "Copied" : "Copy"}
     </Button>
   );
@@ -104,41 +124,37 @@ export function PartyPage() {
   const busy = session.status === "connecting";
 
   return (
-    <div className="oa-page-enter mx-auto flex w-full max-w-[900px] flex-col gap-6 p-6 md:p-8">
-      <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft/60">
-          <PartyPopper className="h-5 w-5 text-accent-glow" />
-        </span>
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Watch party</h1>
-          <p className="text-sm text-muted-foreground">
-            Watch an episode in sync with someone else who has animePLUS.
-          </p>
-        </div>
-        <Badge className={cn("ml-auto", TONE_CLASS[status.tone])} data-party-status={session.status}>
-          {status.text}
-        </Badge>
-      </div>
+    <div className={cn(PAGE_CLASS, "gap-10")}>
+      <PageHeader
+        title="Watch party"
+        description="Watch an episode in sync with someone else who has animePLUS."
+        action={
+          <span className="flex items-center gap-2.5" data-party-status={session.status}>
+            <span
+              aria-hidden="true"
+              className={cn("h-2.5 w-2.5 -skew-x-[9deg]", TONE_CLASS[status.tone])}
+            />
+            {status.text}
+          </span>
+        }
+      />
+
+      {active ? null : <PartyPanels />}
 
       {/*
-        Amber, not red: the session is still trying. The guest sees this while the
+        Neutral, not red: the session is still trying. The guest sees this while the
         host has not pasted the answer code yet, which used to be reported as a
         failure it had not suffered.
       */}
       {session.notice ? (
-        <p
-          data-party-notice
-          className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-500"
-        >
+        <p data-party-notice className="flex gap-3.5">
+          <span aria-hidden="true" className="oa-mark shrink-0" />
           {session.notice}
         </p>
       ) : null}
 
       {session.error ? (
-        <div
-          data-party-error
-          className="flex flex-col gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-        >
+        <div data-party-error className="flex max-w-3xl flex-col gap-2 text-destructive">
           <span>{session.error}</span>
           {/*
             Shown because a failed peer connection has two very different causes and
@@ -147,277 +163,273 @@ export function PartyPage() {
             failure means the networks refuse the direct path.
           */}
           {session.diagnostics ? (
-            <span className="font-mono text-xs opacity-80" data-party-diagnostics>
+            <span className="font-mono text-sm text-muted-foreground" data-party-diagnostics>
               candidates: {session.diagnostics.hostCandidates} host,{" "}
               {session.diagnostics.srflxCandidates} public, {session.diagnostics.relayCandidates}{" "}
               relay · ICE: {session.diagnostics.iceState} · peer:{" "}
               {session.diagnostics.connectionState}
             </span>
           ) : null}
-          <span className="text-xs opacity-80">
+          <span className="text-sm text-muted-foreground">
             Try again and exchange the two codes quickly — the connection attempt gives up after
             about a minute. If it keeps failing, use same-network mode.
           </span>
         </div>
       ) : null}
 
-      <section className="flex flex-col gap-3">
-        <SectionHeading title="Your name" />
-        <div className="flex gap-2">
-          <Input
-            value={nameDraft}
-            maxLength={32}
-            placeholder="How the other person will see you"
-            onChange={(e) => setNameDraft(e.target.value)}
-            onBlur={() => setDisplayName(nameDraft)}
-            className="max-w-xs"
-          />
-          <Button variant="secondary" onClick={() => setDisplayName(nameDraft)}>
+      <section className="flex flex-col gap-2">
+        <div className="flex items-end gap-3">
+          <label className={cn(fieldLabelClass, "w-[340px]")}>
+            Your name in the room
+            <Input
+              value={nameDraft}
+              maxLength={32}
+              placeholder="How the other person will see you"
+              onChange={(e) => setNameDraft(e.target.value)}
+              onBlur={() => setDisplayName(nameDraft)}
+              className="text-foreground"
+            />
+          </label>
+          <Button variant="outline" className="h-11" onClick={() => setDisplayName(nameDraft)}>
             Save
           </Button>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Shown to the other person in the room. Your account name is never used.
-        </p>
+        <p className="text-sm text-muted-foreground">Your account name is never used.</p>
       </section>
 
       {!active ? (
-        <section className="flex flex-col gap-3">
-          <SectionHeading title="Get started" />
-          <div className="grid gap-3 lg:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <Users className="h-4 w-4" /> Same network (LAN)
-                </CardTitle>
-                <CardDescription>
+        <>
+          <div className="grid gap-x-16 gap-y-10 lg:grid-cols-2">
+            <section className="flex flex-col items-start gap-5 border-t border-border pt-[26px]">
+              <div className="flex min-h-[84px] flex-col gap-1.5">
+                <SectionHeading title="Same network" />
+                <p className="text-muted-foreground">
                   You are on the same Wi-Fi or router. Nothing travels over the internet.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-2">
+                </p>
+              </div>
+              <Button
+                size="lg"
+                className="ml-1"
+                data-party-action="create-lan"
+                disabled={busy}
+                onClick={() => void actions.startHost("lan")}
+              >
+                Create room
+              </Button>
+              <div className="flex w-full items-end gap-3">
+                <label className={cn(fieldLabelClass, "min-w-0 flex-1")}>
+                  Address
+                  <Input
+                    data-party-input="address"
+                    placeholder="192.168.0.10:54321"
+                    value={address}
+                    className="text-foreground"
+                    onChange={(e) => setAddress(e.target.value)}
+                  />
+                </label>
+                <label className={cn(fieldLabelClass, "w-[120px]")}>
+                  PIN
+                  <Input
+                    data-party-input="pin"
+                    placeholder="6 digits"
+                    value={pin}
+                    inputMode="numeric"
+                    maxLength={6}
+                    className="text-foreground"
+                    onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+                  />
+                </label>
                 <Button
-                  data-party-action="create-lan"
-                  disabled={busy}
-                  onClick={() => void actions.startHost("lan")}
-                >
-                  Create room
-                </Button>
-                <Input
-                  data-party-input="address"
-                  placeholder="192.168.0.10:54321"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                />
-                <Input
-                  data-party-input="pin"
-                  placeholder="6-digit PIN"
-                  value={pin}
-                  inputMode="numeric"
-                  maxLength={6}
-                  onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-                />
-                <Button
-                  variant="secondary"
+                  variant="outline"
+                  className="h-11"
                   data-party-action="join-lan"
                   disabled={!address.trim() || pin.length !== 6 || busy}
                   onClick={() => void actions.joinLan(address, pin)}
                 >
                   Join
                 </Button>
-              </CardContent>
-            </Card>
+              </div>
+            </section>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <Globe className="h-4 w-4" /> Internet
-                </CardTitle>
-                <CardDescription>
-                  The other person is elsewhere. You exchange two codes — no server, the
-                  connection runs directly between the two computers.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-2">
+            <section className="flex flex-col items-start gap-5 border-t border-border pt-[26px]">
+              <div className="flex min-h-[84px] flex-col gap-1.5">
+                <SectionHeading title="Over the internet" />
+                <p className="text-muted-foreground">
+                  The other person is elsewhere. You exchange two codes, and the connection runs
+                  directly between the two computers.
+                </p>
+              </div>
+              <Button
+                size="lg"
+                className="ml-1"
+                data-party-action="create-wrtc"
+                disabled={busy}
+                onClick={() => void actions.startHost("webrtc")}
+              >
+                Create invite
+              </Button>
+              <div className="flex w-full items-end gap-3">
+                <label className={cn(fieldLabelClass, "min-w-0 flex-1")}>
+                  Invite code
+                  <Textarea
+                    data-party-input="invite"
+                    placeholder="APW1:…"
+                    value={inviteInput}
+                    rows={1}
+                    className={cn(codeClass, "h-11 min-h-[44px] resize-none text-foreground")}
+                    onChange={(e) => setInviteInput(e.target.value)}
+                  />
+                </label>
                 <Button
-                  data-party-action="create-wrtc"
-                  disabled={busy}
-                  onClick={() => void actions.startHost("webrtc")}
-                >
-                  Create invite
-                </Button>
-                <Textarea
-                  data-party-input="invite"
-                  placeholder="Paste the invite code here (APW1:…)"
-                  value={inviteInput}
-                  rows={3}
-                  className="font-mono text-xs"
-                  onChange={(e) => setInviteInput(e.target.value)}
-                />
-                <Button
-                  variant="secondary"
+                  variant="outline"
+                  className="h-11"
                   data-party-action="join-wrtc"
                   disabled={!inviteInput.trim() || busy}
                   onClick={() => void actions.joinWithCode(inviteInput)}
                 >
                   Join
                 </Button>
-              </CardContent>
-            </Card>
+              </div>
+            </section>
           </div>
-          <p className="text-xs text-muted-foreground">
-            Over a direct connection, some corporate networks or very restrictive NATs can block
-            the link. If that happens, use same-network mode.
+          <p className="max-w-3xl text-sm text-muted-foreground">
+            Over a direct connection, some corporate networks or very restrictive NATs can block the
+            link. If that happens, use same-network mode.
           </p>
-        </section>
+        </>
       ) : null}
 
       {/* Host, internet: hand out the invite, take back the answer. */}
       {isHost && overInternet && session.inviteCode ? (
-        <section className="flex flex-col gap-3">
-          <SectionHeading title="1 · Send this code" />
-          <Card>
-            <CardContent className="flex flex-col gap-3 pt-6">
-              <Textarea
-                readOnly
-                data-party-invite
-                value={session.inviteCode}
-                rows={4}
-                className="font-mono text-xs"
-                onFocus={(e) => e.currentTarget.select()}
-              />
-              <div className="flex items-center gap-2">
-                <CopyButton label="invite" value={session.inviteCode} />
-                <span className="text-xs text-muted-foreground">
-                  Send it over WhatsApp, Discord, anywhere. It is valid for this session only.
-                </span>
-              </div>
-            </CardContent>
-          </Card>
+        <div className="grid gap-x-16 gap-y-10 lg:grid-cols-2">
+          <section className="flex flex-col items-start gap-4">
+            <SectionHeading title="1. Send this code" />
+            <Textarea
+              readOnly
+              data-party-invite
+              aria-label="Invite code"
+              value={session.inviteCode}
+              rows={5}
+              className={codeClass}
+              onFocus={(e) => e.currentTarget.select()}
+            />
+            <CopyButton label="invite" value={session.inviteCode} />
+            <p className="text-sm text-muted-foreground">
+              Send it over WhatsApp, Discord, anywhere. It is valid for this session only.
+            </p>
+          </section>
 
-          <SectionHeading title="2 · Paste their reply" />
-          <Card>
-            <CardContent className="flex flex-col gap-3 pt-6">
-              <Textarea
-                data-party-input="answer"
-                placeholder="Paste the answer code here (APW1A:…)"
-                value={answerInput}
-                rows={3}
-                className="font-mono text-xs"
-                onChange={(e) => setAnswerInput(e.target.value)}
-              />
-              <Button
-                data-party-action="accept-answer"
-                disabled={!answerInput.trim() || busy}
-                onClick={() => void actions.acceptAnswerCode(answerInput)}
-              >
-                <Link2 className="mr-2 h-4 w-4" /> Connect
-              </Button>
-            </CardContent>
-          </Card>
-        </section>
+          <section className="flex flex-col items-start gap-4">
+            <SectionHeading title="2. Paste their reply" />
+            <Textarea
+              data-party-input="answer"
+              aria-label="Answer code"
+              placeholder="APW1A:…"
+              value={answerInput}
+              rows={5}
+              className={codeClass}
+              onChange={(e) => setAnswerInput(e.target.value)}
+            />
+            <Button
+              className="ml-1"
+              data-party-action="accept-answer"
+              disabled={!answerInput.trim() || busy}
+              onClick={() => void actions.acceptAnswerCode(answerInput)}
+            >
+              Connect
+            </Button>
+          </section>
+        </div>
       ) : null}
 
       {/* Guest, internet: send the answer back. */}
       {!isHost && overInternet && session.answerCode ? (
-        <section className="flex flex-col gap-3">
+        <section className="flex max-w-3xl flex-col items-start gap-4">
           <SectionHeading title="Send this answer code back" />
-          <Card>
-            <CardContent className="flex flex-col gap-3 pt-6">
-              <Textarea
-                readOnly
-                data-party-answer
-                value={session.answerCode}
-                rows={4}
-                className="font-mono text-xs"
-                onFocus={(e) => e.currentTarget.select()}
-              />
-              <div className="flex items-center gap-2">
-                <CopyButton label="answer" value={session.answerCode} />
-                <span className="text-xs text-muted-foreground">
-                  The host pastes it to complete the connection.
-                </span>
-              </div>
-            </CardContent>
-          </Card>
+          <Textarea
+            readOnly
+            data-party-answer
+            aria-label="Answer code"
+            value={session.answerCode}
+            rows={5}
+            className={codeClass}
+            onFocus={(e) => e.currentTarget.select()}
+          />
+          <CopyButton label="answer" value={session.answerCode} />
+          <p className="text-sm text-muted-foreground">
+            The host pastes it to complete the connection.
+          </p>
         </section>
       ) : null}
 
       {/* Host, LAN: address and PIN. */}
       {isHost && !overInternet && session.hostInfo ? (
-        <section className="flex flex-col gap-3">
+        <section className="flex flex-col gap-5">
           <SectionHeading title="Share with the other person" />
-          <Card>
-            <CardContent className="flex flex-col gap-3 pt-6">
-              <div className="flex flex-col gap-1">
-                <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Address
-                </span>
-                {session.hostInfo.addresses.length > 0 ? (
-                  session.hostInfo.addresses.map((value) => (
-                    <div key={value} className="flex items-center gap-2">
-                      <code
-                        data-party-address={value}
-                        className="rounded-md bg-muted px-2 py-1 font-mono text-sm"
-                      >
-                        {value}
-                      </code>
-                      <CopyButton label={value} value={value} />
-                    </div>
-                  ))
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    No network address found — are you both on the same network?
-                  </p>
-                )}
+          <div className="flex flex-wrap gap-x-16 gap-y-6">
+            <div className="flex flex-col gap-2">
+              <span className="text-sm text-muted-foreground">Address</span>
+              {session.hostInfo.addresses.length > 0 ? (
+                session.hostInfo.addresses.map((value) => (
+                  <div key={value} className="flex items-center gap-5">
+                    <code
+                      data-party-address={value}
+                      className="select-text font-display text-[28px] leading-tight"
+                    >
+                      {value}
+                    </code>
+                    <CopyButton label={value} value={value} />
+                  </div>
+                ))
+              ) : (
+                <p className="text-muted-foreground">
+                  No network address found. Are you both on the same network?
+                </p>
+              )}
+            </div>
+            <div className="flex flex-col gap-2">
+              <span className="text-sm text-muted-foreground">PIN</span>
+              <div className="flex items-center gap-5">
+                <code
+                  data-party-pin={session.hostInfo.pin}
+                  className="select-text font-display text-[28px] leading-tight tracking-[0.15em]"
+                >
+                  {session.hostInfo.pin}
+                </code>
+                <CopyButton label="pin" value={session.hostInfo.pin} />
               </div>
-              <div className="flex flex-col gap-1">
-                <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  PIN
-                </span>
-                <div className="flex items-center gap-2">
-                  <code
-                    data-party-pin={session.hostInfo.pin}
-                    className="rounded-md bg-muted px-2 py-1 font-mono text-lg tracking-[0.3em]"
-                  >
-                    {session.hostInfo.pin}
-                  </code>
-                  <CopyButton label="pin" value={session.hostInfo.pin} />
-                </div>
-              </div>
-              <p className="text-xs text-muted-foreground">Nothing leaves your local network.</p>
-            </CardContent>
-          </Card>
+            </div>
+          </div>
+          <p className="text-sm text-muted-foreground">Nothing leaves your local network.</p>
         </section>
       ) : null}
 
       {active ? (
-        <section className="flex flex-col gap-3">
-          <SectionHeading title="Participants" />
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              <span className="font-medium">{displayName}</span>
+        <section className="flex flex-col items-start gap-5 border-t border-border pt-[26px]">
+          <SectionHeading title="In the room" />
+          <ul className="flex flex-col gap-2.5">
+            <li className="flex items-center gap-3">
+              <span aria-hidden="true" className="h-2.5 w-2.5 -skew-x-[9deg] bg-accent-glow" />
+              <strong className="font-bold">{displayName}</strong>
               <span className="text-muted-foreground">
-                ({isHost ? "host" : "guest"} · {overInternet ? "internet" : "LAN"})
+                {isHost ? "host" : "guest"}, {overInternet ? "internet" : "local network"}
               </span>
-            </div>
-            <div
-              data-party-peer={session.peerName ?? ""}
-              className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm"
-            >
+            </li>
+            <li data-party-peer={session.peerName ?? ""} className="flex items-center gap-3">
               <span
+                aria-hidden="true"
                 className={cn(
-                  "h-2 w-2 rounded-full",
-                  session.peerName ? "bg-emerald-500" : "bg-muted-foreground"
+                  "h-2.5 w-2.5 -skew-x-[9deg]",
+                  session.peerName ? "bg-accent-glow" : "bg-input"
                 )}
               />
               {session.peerName ? (
                 <>
-                  <span className="font-medium">{session.peerName}</span>
-                  <span className="text-muted-foreground">({isHost ? "guest" : "host"})</span>
-                  {isHost && session.guestBuffering ? (
-                    <span className="text-amber-500">buffering</span>
-                  ) : null}
+                  <strong className="font-bold">{session.peerName}</strong>
+                  <span className="text-muted-foreground">
+                    {isHost ? "guest" : "host"}
+                    {isHost && session.guestBuffering ? ", buffering" : ""}
+                  </span>
                 </>
               ) : (
                 <span className="text-muted-foreground">
@@ -428,15 +440,19 @@ export function PartyPage() {
                     : "Waiting for the host"}
                 </span>
               )}
-            </div>
+            </li>
+          </ul>
+
+          <p>
+            Open an episode: the host picks what to watch and the other person follows
+            automatically.
+          </p>
+
+          <div className="flex flex-col gap-1 text-sm text-muted-foreground">
             {isHost && session.latencyMs != null ? (
-              <p className="text-xs text-muted-foreground" data-party-latency={session.latencyMs}>
-                Latency: {session.latencyMs} ms
-              </p>
+              <p data-party-latency={session.latencyMs}>Latency: {session.latencyMs} ms</p>
             ) : null}
-            {!isHost && session.lastHeartbeatAt ? (
-              <p className="text-xs text-muted-foreground">In contact with the host.</p>
-            ) : null}
+            {!isHost && session.lastHeartbeatAt ? <p>In contact with the host.</p> : null}
             {/*
               Always visible over the internet, not only on failure: it is the one
               piece of information that distinguishes "no public address was found"
@@ -444,10 +460,7 @@ export function PartyPage() {
               out without waiting for something to break.
             */}
             {overInternet && session.diagnostics ? (
-              <p
-                className="font-mono text-xs text-muted-foreground"
-                data-party-diagnostics
-              >
+              <p className="font-mono text-[13px]" data-party-diagnostics>
                 candidates: {session.diagnostics.hostCandidates} host,{" "}
                 {session.diagnostics.srflxCandidates} public, {session.diagnostics.relayCandidates}{" "}
                 relay · ICE: {session.diagnostics.iceState} · peer:{" "}
@@ -456,22 +469,10 @@ export function PartyPage() {
             ) : null}
           </div>
 
-          <Button
-            variant="secondary"
-            className="w-fit"
-            data-party-action="leave"
-            onClick={() => void actions.leave()}
-          >
-            <LogOut className="mr-2 h-4 w-4" /> Leave the room
+          <Button variant="outline" data-party-action="leave" onClick={() => void actions.leave()}>
+            Leave the room
           </Button>
         </section>
-      ) : null}
-
-      {active ? (
-        <p className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Wifi className="h-3.5 w-3.5" />
-          Open an episode: the host picks what to watch and the other person follows automatically.
-        </p>
       ) : null}
     </div>
   );

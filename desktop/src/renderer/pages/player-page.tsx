@@ -10,7 +10,7 @@ export function PlayerPage() {
   const title = state?.title ?? "Episode";
 
   return (
-    <div className="fixed inset-0 top-12 z-50 flex flex-col bg-black">
+    <div className="fixed inset-0 top-[60px] z-50 flex flex-col bg-black">
       <div className="flex items-center gap-2 p-2 bg-black/80 shrink-0">
         <Button
           variant="ghost"
@@ -22,7 +22,7 @@ export function PlayerPage() {
             <ArrowLeft className="h-5 w-5" />
           </Link>
         </Button>
-        <span className="text-white font-medium truncate">{title}</span>
+        <span className="truncate font-display text-xl text-white">{title}</span>
       </div>
       <div className="flex-1 flex items-center justify-center min-h-0">
         {playUrl ? (

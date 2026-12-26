@@ -1,21 +1,10 @@
-﻿import {
-  ArrowUpDown,
-  BarChart3,
-  Calendar,
-  Mic,
-  Monitor,
-  Search,
-  SunSnow,
-  Tags,
-  Trash2,
-} from "lucide-react";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Search } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
-import { SHOW_GRID_CLASS, ShowGrid } from "@/renderer/components/show-grid";
+import { PAGE_CLASS } from "@/renderer/components/page-header";
+import { COVER_ASPECT_CLASS, SHOW_GRID_CLASS, ShowGrid } from "@/renderer/components/show-grid";
 import { Button } from "@/renderer/components/ui/button";
-import { PageHeader } from "@/renderer/components/page-header";
-import { Input } from "@/renderer/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -32,63 +21,24 @@ import {
   type SearchFilterDefinition,
   type SearchFilterValues,
 } from "@/shared/search-filters";
-import { ShowSearchResult } from "@/shared/types";
-
-import { Badge } from "../components/ui/badge";
+import { cn } from "@/renderer/lib/utils";
+import type { ShowSearchResult } from "@/shared/types";
 
 const SEARCH_DEBOUNCE_MS = 500;
-
-/** Left-align label in trigger; keep chevron on the right (overrides default justify-between). */
-const SEARCH_SELECT_TRIGGER_CLASS =
-  "w-full bg-muted/40 justify-start gap-2 [&>span:first-of-type]:min-w-0 [&>span:first-of-type]:flex-1 [&>span:first-of-type]:text-left [&>span:last-of-type]:ml-auto";
-
-const SEARCH_SELECT_CONTENT_CLASS = "text-left";
-
-function getAvailabilityLabel(show: ShowSearchResult): string {
-  const hasSub = show.availableEpisodes?.sub ?? 0 > 0;
-  const hasDub = show.availableEpisodes?.dub ?? 0 > 0;
-
-  if (hasSub && hasDub) return "sub / dub";
-  if (hasDub) return "dub";
-  return "sub";
-}
 
 function displayTitle(show: ShowSearchResult): string {
   return show.title.english ?? show.title.romanji ?? show.title.native ?? show.providerId;
 }
 
-function showAvailabilityBadges(show: ShowSearchResult): React.ReactNode {
+/** "16 sub, 14 dub", leaving out a version the source does not have. */
+function availabilityLabel(show: ShowSearchResult): string | undefined {
   const subCount = show.availableEpisodes?.sub ?? 0;
   const dubCount = show.availableEpisodes?.dub ?? 0;
-  if (subCount === 0 && dubCount === 0) return undefined;
-
-  return (
-    <>
-      <Badge variant="glass" className="text-white flex items-center gap-1 align-middle">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="lucide lucide-closed-caption-icon lucide-closed-caption h-[12px] w-[12px] shrink-0"
-        >
-          <path d="M10 9.17a3 3 0 1 0 0 5.66" />
-          <path d="M17 9.17a3 3 0 1 0 0 5.66" />
-          <rect x="2" y="5" width="20" height="14" rx="2" />
-        </svg>
-        {subCount}
-      </Badge>
-      <Badge variant="glass" className="text-white flex items-center gap-1">
-        <Mic className="h-[10px] w-[10px] shrink-0" />
-        {dubCount}
-      </Badge>
-    </>
-  );
+  const parts = [
+    subCount > 0 ? `${subCount} sub` : null,
+    dubCount > 0 ? `${dubCount} dub` : null,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(", ") : undefined;
 }
 
 const GRID_SKELETON_COUNT = 18;
@@ -97,38 +47,13 @@ function SearchGridSkeleton() {
   return (
     <div className={SHOW_GRID_CLASS} aria-busy="true" aria-label="Loading search results">
       {Array.from({ length: GRID_SKELETON_COUNT }, (_, i) => (
-        <div key={i} className="w-full min-w-0">
-          <Skeleton className="w-full aspect-[2/3] rounded-2xl" />
-        </div>
+        <Skeleton key={i} className={cn("w-full", COVER_ASPECT_CLASS)} />
       ))}
     </div>
   );
 }
 
-function filterIcon(key: string): React.ReactNode {
-  const className = "h-4 w-4 shrink-0 opacity-70";
-  switch (key) {
-    case "type":
-      return <Monitor className={className} aria-hidden />;
-    case "status":
-      return <BarChart3 className={className} aria-hidden />;
-    case "season":
-      return <SunSnow className={className} aria-hidden />;
-    case "year":
-      return <Calendar className={className} aria-hidden />;
-    case "genres":
-      return <Tags className={className} aria-hidden />;
-    case "sort":
-      return <ArrowUpDown className={className} aria-hidden />;
-    default:
-      return null;
-  }
-}
-
-function filterTriggerLabel(
-  def: SearchFilterDefinition,
-  value: string | undefined
-): string {
+function filterTriggerLabel(def: SearchFilterDefinition, value: string | undefined): string {
   const selected = value ?? def.defaultValue ?? SEARCH_FILTER_ANY_VALUE;
   if (!def.required && selected === SEARCH_FILTER_ANY_VALUE) {
     return def.allLabel;
@@ -198,85 +123,78 @@ export function SearchPage() {
     setFilters(defaultSearchFilterValues(filterDefs));
   }, [filterDefs]);
 
-  const hasFilters = filterDefs.length > 0;
-
-  const filterGridClass = useMemo(() => {
-    const count = filterDefs.length;
-    if (count <= 2) return "grid grid-cols-2 gap-2";
-    if (count <= 3) return "grid grid-cols-2 sm:grid-cols-3 gap-2";
-    if (count <= 4) return "grid grid-cols-2 sm:grid-cols-4 gap-2";
-    return "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2";
-  }, [filterDefs.length]);
+  /*
+   * Sort goes to the right, apart from the filters: it orders the results, the
+   * others decide which ones there are.
+   */
+  const orderedFilterDefs = [...filterDefs].sort(
+    (a, b) => Number(a.key === "sort") - Number(b.key === "sort")
+  );
+  const isFiltered =
+    query !== "" ||
+    filterDefs.some(
+      (def) =>
+        (filters[def.key] ?? def.defaultValue ?? SEARCH_FILTER_ANY_VALUE) !==
+        (def.defaultValue ?? SEARCH_FILTER_ANY_VALUE)
+    );
 
   return (
-    <div className="oa-page-enter w-full max-w-[1600px] mx-auto flex flex-col gap-6 p-6 md:p-8">
-      <PageHeader title="Search" description="Find a series by title, then filter the results." />
+    <div className={cn(PAGE_CLASS, "gap-[26px]")}>
+      <label className="flex h-[76px] items-center gap-[18px] border-b-2 border-foreground">
+        <Search className="h-7 w-7 shrink-0" strokeWidth={1.7} aria-hidden="true" />
+        <input
+          type="text"
+          placeholder="Search anime"
+          aria-label="Search anime"
+          autoFocus
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          className="min-w-0 flex-1 bg-transparent font-display text-4xl leading-tight outline-none placeholder:text-muted-foreground"
+        />
+      </label>
 
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-col xl:flex-row gap-2 xl:items-center xl:gap-3">
-          <div className="relative flex-1 min-w-0">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-            <Input
-              type="text"
-              placeholder="Search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="pl-9 h-10"
-            />
-          </div>
-
-          {hasFilters && (
-            <div className="flex flex-wrap gap-2 items-center xl:flex-nowrap">
-              <Button
-                type="button"
-                variant="outline"
-                aria-label="Clear all filters"
-                onClick={clearAll}
-              >
-                <Trash2 className="h-4 w-4" />
-                Clear
-              </Button>
-            </div>
-          )}
+      {filterDefs.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-[34px]">
+          {orderedFilterDefs.map((def) => {
+            const value = filters[def.key] ?? def.defaultValue ?? SEARCH_FILTER_ANY_VALUE;
+            return (
+              <Select key={def.key} value={value} onValueChange={(v) => setFilterValue(def.key, v)}>
+                <SelectTrigger className={def.key === "sort" ? "ml-auto" : undefined}>
+                  <SelectValue placeholder={def.allLabel}>
+                    {filterTriggerLabel(def, value)}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {!def.required && (
+                    <SelectItem value={SEARCH_FILTER_ANY_VALUE}>{def.allLabel}</SelectItem>
+                  )}
+                  {def.options
+                    .filter((opt) => def.required || opt.value !== SEARCH_FILTER_ANY_VALUE)
+                    .map((opt) => (
+                      <SelectItem key={`${def.key}:${opt.value}`} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            );
+          })}
+          {isFiltered ? (
+            <Button
+              type="button"
+              variant="link"
+              className="px-0 font-medium"
+              aria-label="Clear all filters"
+              onClick={clearAll}
+            >
+              Clear
+            </Button>
+          ) : null}
         </div>
-
-        {hasFilters && (
-          <div className={filterGridClass}>
-            {filterDefs.map((def) => {
-              const value = filters[def.key] ?? def.defaultValue ?? SEARCH_FILTER_ANY_VALUE;
-              return (
-                <Select
-                  key={def.key}
-                  value={value}
-                  onValueChange={(v) => setFilterValue(def.key, v)}
-                >
-                  <SelectTrigger className={SEARCH_SELECT_TRIGGER_CLASS}>
-                    {filterIcon(def.key)}
-                    <SelectValue placeholder={def.allLabel}>
-                      {filterTriggerLabel(def, value)}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent className={SEARCH_SELECT_CONTENT_CLASS}>
-                    {!def.required && (
-                      <SelectItem value={SEARCH_FILTER_ANY_VALUE}>{def.allLabel}</SelectItem>
-                    )}
-                    {def.options
-                      .filter((opt) => def.required || opt.value !== SEARCH_FILTER_ANY_VALUE)
-                      .map((opt) => (
-                        <SelectItem key={`${def.key}:${opt.value}`} value={opt.value}>
-                          {opt.label}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-              );
-            })}
-          </div>
-        )}
-      </div>
+      )}
 
       {error && (
-        <p className="text-destructive text-sm" role="alert">
+        <p className="text-destructive" role="alert">
           {error}
         </p>
       )}
@@ -290,15 +208,14 @@ export function SearchPage() {
             rating: show.score,
             coverUrl: show.thumbnail,
             title: displayTitle(show),
-            subtitle: `Episode ${show.availableEpisodes?.sub ?? 0} Â· ${getAvailabilityLabel(show)}`,
-            badges: showAvailabilityBadges(show),
+            subtitle: availabilityLabel(show),
             onClick: () => openShow(show),
           }))}
         />
       )}
 
       {!loading && !error && results.length === 0 && (
-        <p className="text-muted-foreground text-sm">No results found.</p>
+        <p className="text-muted-foreground">No results found.</p>
       )}
     </div>
   );

@@ -3,11 +3,11 @@ import { ThemeConfig } from "@/shared/types/theme";
 export const AVAILABLE_THEMES: ThemeConfig[] = [
   {
     value: "dark",
-    label: "Dark",
+    label: "Night",
   },
   {
     value: "light",
-    label: "Light",
+    label: "Day",
   },
   {
     value: "system",

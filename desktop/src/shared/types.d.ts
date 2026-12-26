@@ -134,8 +134,17 @@ interface StreamQualitySnapshot {
   observedAt: number;
 }
 
-/** Anime4K shader strength applied over the video surface. */
-type ShaderPresetId = "off" | "mode-b" | "mode-a" | "mode-c" | "mode-aa" | "gan";
+/** Upscaling shader applied over the video surface. */
+type ShaderPresetId =
+  | "off"
+  | "artcnn-smart"
+  | "artcnn"
+  | "artcnn-sharp"
+  | "mode-b"
+  | "mode-a"
+  | "mode-c"
+  | "mode-aa"
+  | "mode-bb";
 
 interface ShowDetails {
   id: string;
@@ -426,6 +435,17 @@ interface PrivacyContext {
   setIncognito: (enabled: boolean) => Promise<boolean>;
 }
 
+export interface ShaderCaptureFiles {
+  /** Show and episode; becomes part of the folder name. */
+  title: string;
+  /** PNG files. */
+  source: Uint8Array;
+  before: Uint8Array;
+  after: Uint8Array;
+  /** Settings the picture was made with. */
+  details: Record<string, string | number>;
+}
+
 interface AppContext {
   version: () => Promise<string>;
   os: () => Promise<string>;
@@ -434,6 +454,8 @@ interface AppContext {
   checkForUpdate: () => Promise<AppUpdateCheckResult>;
   /** Opens the app log directory in the system file manager. */
   openLogsDirectory: () => Promise<void>;
+  /** Saves a before/after comparison and returns the folder it was written to. */
+  saveShaderCapture: (capture: ShaderCaptureFiles) => Promise<string>;
 }
 
 interface WindowControlsContext {

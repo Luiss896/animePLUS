@@ -1,18 +1,99 @@
+/*
+ * Koma controls: no glass bar. The timeline takes the full width, the buttons sit
+ * in a row under it, both straight on the picture. Everything is scoped to
+ * `.oa-videojs-player` and repeats the skin's own class, because the skin's rules
+ * have the same specificity and load in an order we do not control.
+ */
 .oa-videojs-player.media-default-skin {
-  --media-border-radius: 1.25rem;
+  --media-border-radius: 0;
+  --media-border-color: transparent;
+  --media-surface-background-color: hsl(214 10% 14% / 0.96);
+  --media-surface-inner-border-color: transparent;
+  --media-surface-outer-border-color: transparent;
+  --media-surface-backdrop-filter: none;
+  font-family: inherit;
   overflow: visible;
 }
 
-.oa-videojs-player.media-default-skin .media-controls,
-.oa-videojs-player .media-controls {
-  border-radius: 1.125rem;
-  padding-right: 0.875rem;
+.oa-videojs-player.media-default-skin .media-controls {
+  inset-inline: 0;
+  bottom: 0;
+  flex-wrap: wrap;
+  padding: 48px 28px 8px;
+  border-radius: 0;
   overflow: visible;
+  /* Only as tall as the controls, unlike the skin's overlay removed below. */
+  background: linear-gradient(to top, rgb(0 0 0 / 0.75), transparent);
+  box-shadow: none;
 }
 
-.oa-videojs-player.media-default-skin .media-button,
-.oa-videojs-player .media-button {
-  border-radius: 0.75rem;
+.oa-videojs-player.media-default-skin .media-controls .media-time-controls {
+  order: -1;
+  flex: 0 0 100%;
+  padding-inline: 0;
+  gap: 14px;
+}
+
+.oa-videojs-player.media-default-skin .media-controls .media-button-group:first-of-type {
+  flex: 1;
+  margin-left: -13px;
+}
+
+.oa-videojs-player.media-default-skin .media-controls .media-button-group:last-of-type {
+  flex: 0 0 auto;
+  margin-right: -13px;
+}
+
+/* The controls are two rows tall, so subtitles move further out of their way. */
+.oa-videojs-player.media-default-skin:has(.media-controls[data-visible]) > * {
+  --media-caption-track-y: -5.5rem;
+}
+
+.oa-videojs-player.media-default-skin .media-button--icon {
+  width: 44px;
+  border-radius: 3px;
+}
+
+.oa-videojs-player.media-default-skin .media-slider__track {
+  overflow: visible;
+  border-radius: 0;
+  box-shadow: none;
+  background-color: rgb(255 255 255 / 0.28);
+}
+
+.oa-videojs-player.media-default-skin .media-slider__buffer,
+.oa-videojs-player.media-default-skin .media-slider__fill {
+  border-radius: 0;
+}
+
+.oa-videojs-player.media-default-skin .media-slider__fill {
+  /* The night lilac in both themes: the picture behind it is always dark. */
+  background-color: #b994db;
+}
+
+/* The playhead leans like every other edge and is always visible. */
+.oa-videojs-player.media-default-skin .media-slider__thumb {
+  border-radius: 0;
+  box-shadow: none;
+  opacity: 1;
+}
+
+.oa-videojs-player.media-default-skin .media-slider__thumb[data-orientation="horizontal"] {
+  width: 5px;
+  height: 18px;
+  transform: skewX(-9deg);
+}
+
+.oa-videojs-player.media-default-skin .media-slider__thumb[data-orientation="vertical"] {
+  width: 16px;
+  height: 5px;
+}
+
+.oa-videojs-player.media-default-skin .media-tooltip,
+.oa-videojs-player.media-default-skin .media-popover--volume,
+.oa-videojs-player.media-default-skin .media-error__dialog {
+  border-radius: 3px;
+  box-shadow: none;
 }
 
 .oa-videojs-player video {
@@ -60,10 +141,15 @@
   z-index: 1;
   pointer-events: none;
   background: #000;
-  /* Match the player's rounded corners so the canvas never paints a square
-     black edge over the skin's rounding. */
-  border-radius: inherit;
   /* The backing store is the pipeline's output resolution; the browser maps it
      onto the CSS box. Keep the default filter so a mild downscale stays clean. */
   image-rendering: auto;
+}
+
+/* Before/after handles: over the shader canvas, still below the controls (10). */
+.oa-shader-compare {
+  z-index: 2;
+}
+.oa-shader-compare > * {
+  pointer-events: auto;
 }

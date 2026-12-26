@@ -76,7 +76,7 @@ const createWindow = () => {
   const mainWindow = new BrowserWindow({
     width: 1320,
     height: 800,
-    backgroundColor: "#09090b",
+    backgroundColor: "#16181b",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
@@ -85,7 +85,7 @@ const createWindow = () => {
       devTools: !app.isPackaged,
     },
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "hidden",
-    trafficLightPosition: process.platform === "darwin" ? { x: 16, y: 16 } : undefined,
+    trafficLightPosition: process.platform === "darwin" ? { x: 20, y: 22 } : undefined,
   });
 
   // and load the index.html of the app.

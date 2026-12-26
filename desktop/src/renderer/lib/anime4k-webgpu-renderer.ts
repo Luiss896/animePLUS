@@ -14,22 +14,30 @@
  *    blacklisted drivers or software rendering. Every failure path must fall
  *    back to plain video rather than a black screen.
  *
- * 3. There is deliberately NO automatic quality reduction. An earlier version
- *    tried to time the pipeline by measuring the gap between
- *    `requestVideoFrameCallback` invocations and comparing it to a frame budget.
- *    That was wrong: the gap between video frames is the *source frame interval*
- *    (41.7 ms at 24 fps), not GPU cost, so any source below 30 fps tripped the
- *    threshold and got downgraded to "off" even on a fast GPU. Measuring real
- *    compute cost requires GPU timestamps, which `anime4k-webgpu` does not
- *    expose. Silently disabling a feature the user explicitly enabled is worse
- *    than showing a number, so the preset is never changed behind the user's
- *    back.
+ * 3. There is deliberately NO automatic quality reduction. The gap between two
+ *    `requestVideoFrameCallback` calls is the *source frame interval* (41.7 ms at
+ *    24 fps), not GPU cost, so it must never be used to downgrade a preset. The
+ *    real cost is measured with GPU timestamps and shown to the user, who decides.
  */
 import type { ShaderPresetId } from "@/shared/shader-presets";
+
+import {
+  type CanvasSize,
+  type ShaderCapture,
+  type ShaderFrameStats,
+  type ShaderPass,
+  startShaderRenderLoop,
+} from "./shader-render-loop";
+import type { ShaderView } from "./shader-view";
 
 export interface ShaderPipelineHandle {
   /** Stop the render loop and release GPU resources. Safe to call twice. */
   dispose: () => void;
+  /** Change the before/after view without rebuilding the pipeline. */
+  setView: (view: ShaderView) => void;
+  resize: (size: CanvasSize) => void;
+  setStrength: (strength: number) => void;
+  capture: () => Promise<ShaderCapture>;
   /** Preset actually in use. Equals the requested preset — never auto-changed. */
   activePreset: () => ShaderPresetId;
   /** Adapter description, when the browser exposes it (useful for diagnosis). */
@@ -40,31 +48,65 @@ export interface ShaderStartOptions {
   video: HTMLVideoElement;
   canvas: HTMLCanvasElement;
   preset: ShaderPresetId;
-  /**
-   * Canvas size to render at. The canvas is what `anime4k-webgpu` draws into via
-   * `getCurrentTexture()`, so this *is* the output resolution. Sizing it larger
-   * than the source moves the screen-enlargement inside the pipeline, where the
-   * package handles non-integer factors (1.2 < ratio < 2.0 runs CNN x2 then a
-   * `Downscale` onto exactly these dimensions — the 1080p -> 1440p case).
-   */
-  outputWidth: number;
-  outputHeight: number;
+  /** Screen pixels covered by the picture. */
+  size: CanvasSize;
+  /** Amount of line sharpening, for the presets that support it. */
+  strength: number;
+  view?: ShaderView;
+  /** Aborted when a newer start replaces this one on the same canvas. */
+  signal?: AbortSignal;
+  /** Called about once per second while frames are being processed. */
+  onStats?: (stats: ShaderFrameStats) => void;
   /** Called when the pipeline could not start, with the reason. */
   onUnsupported?: (reason: string) => void;
   /** Called on any unrecoverable GPU error so the caller can drop to plain video. */
   onError?: (error: Error) => void;
 }
 
+type ArtCnnPresetId = "artcnn" | "artcnn-sharp" | "artcnn-smart";
+type Anime4kPresetId = Exclude<ShaderPresetId, "off" | ArtCnnPresetId>;
+type PassBuilder = (
+  device: GPUDevice,
+  inputTexture: GPUTexture
+) => ShaderPass | Promise<ShaderPass>;
+
+function isArtCnnPreset(preset: ShaderPresetId): preset is ArtCnnPresetId {
+  return preset === "artcnn" || preset === "artcnn-sharp" || preset === "artcnn-smart";
+}
+
+/** Loaded on demand for the same reason as `anime4k-webgpu`: the weights are large. */
+async function loadArtCnn(preset: ArtCnnPresetId): Promise<PassBuilder> {
+  const [{ createArtCnnPass }, weights] = await Promise.all([
+    import("./artcnn/artcnn-pass"),
+    preset === "artcnn" ? import("./artcnn/weights-neutral") : import("./artcnn/weights-sharp"),
+  ]);
+  if (preset !== "artcnn-smart") {
+    return (device, inputTexture) => createArtCnnPass(device, inputTexture, weights.default);
+  }
+
+  const [{ createCleanSourcePass }, { createAdaptiveSharpenPass }] = await Promise.all([
+    import("./artcnn/clean-source"),
+    import("./artcnn/adaptive-sharpen"),
+  ]);
+  return async (device, inputTexture) => {
+    const clean = await createCleanSourcePass(device, inputTexture);
+    const upscale = await createArtCnnPass(device, clean.getOutputTexture(), weights.default);
+    const sharpen = await createAdaptiveSharpenPass(device, upscale.getOutputTexture());
+    return {
+      ...sharpen,
+      pass: (encoder) => {
+        clean.pass(encoder);
+        upscale.pass(encoder);
+        sharpen.pass(encoder);
+      },
+    };
+  };
+}
+
 /** Renditions lighter than this are not worth the GPU cost. */
 const MIN_HEIGHT_FOR_SHADER = 700;
 
-type RenderFn = (options: {
-  video: HTMLVideoElement;
-  canvas: HTMLCanvasElement;
-  pipelineBuilder: (device: GPUDevice, inputTexture: GPUTexture) => unknown[];
-}) => Promise<unknown>;
-
-type ModuleExports = Record<string, unknown> & { render?: RenderFn };
+type ModuleExports = Record<string, unknown>;
 
 let modulePromise: Promise<ModuleExports | null> | null = null;
 
@@ -132,12 +174,7 @@ export async function isWebGpuAvailable(): Promise<boolean> {
  * upscale → upscale, per Anime4K's advanced guide), so no manual chain assembly
  * is needed here.
  */
-function buildPipeline(
-  mod: ModuleExports,
-  preset: ShaderPresetId,
-  video: HTMLVideoElement,
-  canvas: HTMLCanvasElement
-) {
+function buildPipeline(mod: ModuleExports, preset: Anime4kPresetId, video: HTMLVideoElement) {
   const PresetCtor = resolvePresetConstructor(mod, preset);
   if (!PresetCtor) return null;
 
@@ -146,30 +183,31 @@ function buildPipeline(
       device,
       inputTexture,
       nativeDimensions: { width: video.videoWidth, height: video.videoHeight },
-      targetDimensions: { width: canvas.width, height: canvas.height },
+      // Always the plain 2x: the render loop fits the result to the screen with
+      // a better filter, and the shader need not be rebuilt when that changes.
+      targetDimensions: { width: video.videoWidth * 2, height: video.videoHeight * 2 },
     });
-    return [presetInstance];
+    return presetInstance;
   };
 }
 
 function resolvePresetConstructor(
   mod: ModuleExports,
-  preset: ShaderPresetId
-): (new (options: Record<string, unknown>) => unknown) | null {
+  preset: Anime4kPresetId
+): (new (options: Record<string, unknown>) => ShaderPass) | null {
   // Names verified against anime4k-webgpu@1.0.0 (lib/pipelines/presets):
   // ModeA, ModeB, ModeC, ModeAA, ModeBB, ModeCA.
-  const names: Record<Exclude<ShaderPresetId, "off">, string[]> = {
+  const names: Record<Anime4kPresetId, string[]> = {
     "mode-a": ["ModeA"],
     "mode-b": ["ModeB"],
     "mode-c": ["ModeC"],
     "mode-aa": ["ModeAA"],
-    gan: ["ModeBB"],
+    "mode-bb": ["ModeBB"],
   };
-  const candidates = preset === "off" ? [] : names[preset];
-  for (const name of candidates) {
+  for (const name of names[preset]) {
     const value = mod[name];
     if (typeof value === "function") {
-      return value as new (options: Record<string, unknown>) => unknown;
+      return value as new (options: Record<string, unknown>) => ShaderPass;
     }
   }
   return null;
@@ -198,12 +236,8 @@ export async function startShaderPipeline(
 ): Promise<ShaderPipelineHandle | null> {
   const { video, canvas, onUnsupported, onError } = options;
   const preset = options.preset;
-  const outputWidth = Math.max(1, Math.round(options.outputWidth));
-  const outputHeight = Math.max(1, Math.round(options.outputHeight));
 
   if (preset === "off") return null;
-
-  let disposed = false;
 
   const support = await checkWebGpuSupport();
   if (!support.ok) {
@@ -211,48 +245,69 @@ export async function startShaderPipeline(
     return null;
   }
 
-  const mod = await loadAnime4k();
-  if (!mod || typeof mod.render !== "function") {
-    onUnsupported?.("anime4k-webgpu module could not be loaded");
-    return null;
+  if (options.signal?.aborted) return null;
+
+  let buildPass: PassBuilder | null;
+  if (isArtCnnPreset(preset)) {
+    try {
+      buildPass = await loadArtCnn(preset);
+    } catch {
+      onUnsupported?.("ArtCNN could not be loaded");
+      return null;
+    }
+  } else {
+    const mod = await loadAnime4k();
+    if (!mod) {
+      onUnsupported?.("anime4k-webgpu module could not be loaded");
+      return null;
+    }
+    buildPass = buildPipeline(mod, preset, video);
+    if (!buildPass) {
+      onUnsupported?.(`Preset "${preset}" is not exported by anime4k-webgpu`);
+      return null;
+    }
   }
 
-  // The canvas is the render target: this is what drives the output resolution.
-  canvas.width = outputWidth;
-  canvas.height = outputHeight;
-
-  const pipelineBuilder = buildPipeline(mod, preset, video, canvas);
-  if (!pipelineBuilder) {
-    onUnsupported?.(`Preset "${preset}" is not exported by anime4k-webgpu`);
-    return null;
-  }
+  const hideCanvas = () => {
+    canvas.style.display = "none";
+  };
 
   try {
-    await mod.render({ video, canvas, pipelineBuilder });
+    const loop = await startShaderRenderLoop({
+      video,
+      canvas,
+      buildPass,
+      size: options.size,
+      strength: options.strength,
+      view: options.view,
+      signal: options.signal,
+      onStats: options.onStats,
+      onError: (error) => {
+        hideCanvas();
+        onError?.(error);
+      },
+    });
     // The canvas is only revealed once the pipeline is bound; otherwise a GPU
     // stall would show as a black screen instead of video.
     canvas.style.display = "block";
+
+    return {
+      dispose: () => {
+        hideCanvas();
+        loop.stop();
+      },
+      setView: loop.setView,
+      resize: loop.resize,
+      setStrength: loop.setStrength,
+      capture: loop.capture,
+      activePreset: () => preset,
+      adapterInfo: () => support.adapterDescription ?? null,
+    };
   } catch (error) {
-    canvas.style.display = "none";
-    const err = error instanceof Error ? error : new Error(String(error));
-    onError?.(err);
+    // The canvas and the reported status now belong to the newer start.
+    if (options.signal?.aborted) return null;
+    hideCanvas();
+    onError?.(error instanceof Error ? error : new Error(String(error)));
     return null;
   }
-
-  return {
-    dispose: () => {
-      disposed = true;
-      canvas.style.display = "none";
-      const context = canvas.getContext("webgpu") as GPUCanvasContext | null;
-      if (context && typeof context.unconfigure === "function") {
-        try {
-          context.unconfigure();
-        } catch {
-          // context already gone
-        }
-      }
-    },
-    activePreset: () => preset,
-    adapterInfo: () => support.adapterDescription ?? null,
-  };
 }

@@ -62,8 +62,10 @@ This project depends on third-party open-source packages, each governed
 by its own license. Notable ones:
 
 - Anime4K / anime4k-webgpu — MIT
+- ArtCNN (network weights) — MIT, Copyright (c) 2024 João Chrisóstomo
 - @videojs/react, @videojs/core — Apache-2.0
 - React, React DOM — MIT
+- Shippori Antique, Zen Kaku Gothic New (fonts) — SIL Open Font License 1.1
 - Electron — MIT
 - FFmpeg (bundled binary) — LGPL/GPL, see https://ffmpeg.org/legal.html
 

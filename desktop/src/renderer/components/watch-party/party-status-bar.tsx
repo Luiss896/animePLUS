@@ -31,9 +31,9 @@ export function PartyStatusBar({ driftMs }: { driftMs?: number }) {
   return (
     <div
       data-party-bar={session.role}
-      className="flex shrink-0 items-center gap-2 border-b border-border bg-background/80 px-3 py-1.5 text-xs backdrop-blur"
+      className="flex h-10 shrink-0 items-center gap-4 bg-background px-5 text-sm"
     >
-      <span className="flex items-center gap-1.5 font-medium text-accent-glow">
+      <span className="flex items-center gap-1.5 font-bold">
         <PartyPopper className="h-3.5 w-3.5" />
         Watch party
       </span>
@@ -42,7 +42,7 @@ export function PartyStatusBar({ driftMs }: { driftMs?: number }) {
       <span
         className={cn(
           "flex items-center gap-1",
-          connected ? "text-emerald-500" : "text-amber-500"
+          connected ? "text-accent-glow" : "text-muted-foreground"
         )}
       >
         {connected ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
@@ -76,7 +76,7 @@ export function PartyStatusBar({ driftMs }: { driftMs?: number }) {
         <Button
           variant="ghost"
           size="sm"
-          className="h-6 px-2 text-xs"
+          className="h-8 px-2"
           data-party-bar-leave
           onClick={() => void actions.leave()}
         >
