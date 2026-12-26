@@ -20,29 +20,44 @@ One folder for each scene: ${EASTER_EGGS.join(", ")}.
                       chance, and its file name is what you read on screen
 
 Formats: mp3, m4a, aac, ogg, opus, wav, flac, webm.
+The app ships with a set of sounds for every scene. If you put any sound in one
+of these folders, that scene uses your files instead of the included set.
 Without a song the app plays its own music. Without lines it only shows the text.
-These files stay on this computer.
 `;
 
-/**
- * A build that is run from its source folder (`desktop/out/<name>/`) reads the sounds
- * from `desktop/easter-eggs`, which git ignores. An installed app reads them from the
- * data of the user, which an update never removes.
- */
-function soundsFolder(): string {
-  const buildsFolder = path.dirname(path.dirname(app.getPath("exe")));
-  const besideSources = path.join(path.dirname(buildsFolder), "easter-eggs");
-  if (path.basename(buildsFolder) === "out" && existsSync(besideSources)) return besideSources;
+function userSoundsFolder(): string {
   return path.join(app.getPath("userData"), "easter-eggs");
 }
 
-function folderOf(egg: EasterEgg): string {
+function soundsBesideSources(): string | null {
+  const buildsFolder = path.dirname(path.dirname(app.getPath("exe")));
+  if (path.basename(buildsFolder) !== "out") return null;
+  const besideSources = path.join(path.dirname(buildsFolder), "easter-eggs");
+  return existsSync(besideSources) ? besideSources : null;
+}
+
+async function hasAudio(folder: string): Promise<boolean> {
+  const entries = await readdir(folder, { withFileTypes: true }).catch(() => []);
+  return entries.some((entry) => entry.isFile() && AUDIO_FILE.test(entry.name));
+}
+
+/**
+ * Sounds chosen by the person live in the user data folder and win over the included
+ * set for that scene. A build run from its source folder (`desktop/out/<name>/`) reads
+ * `desktop/easter-eggs` when there are none; an installed app reads the copy bundled
+ * in its resources. An update never removes the user's files.
+ */
+async function folderOf(egg: EasterEgg): Promise<string> {
   if (!EASTER_EGGS.includes(egg)) throw new Error("Unknown easter egg.");
-  return path.join(soundsFolder(), egg);
+  const user = path.join(userSoundsFolder(), egg);
+  if (await hasAudio(user)) return user;
+  const besideSources = soundsBesideSources();
+  if (besideSources) return path.join(besideSources, egg);
+  return path.join(process.resourcesPath, "easter-eggs", egg);
 }
 
 export async function listSounds(egg: EasterEgg): Promise<EasterEggSounds> {
-  const entries = await readdir(folderOf(egg), { withFileTypes: true }).catch(() => []);
+  const entries = await readdir(await folderOf(egg), { withFileTypes: true }).catch(() => []);
   const files = entries
     .filter((entry) => entry.isFile() && AUDIO_FILE.test(entry.name))
     .map((entry) => entry.name)
@@ -57,14 +72,15 @@ export async function readSound(egg: EasterEgg, fileName: string): Promise<Uint8
   const { song, lines } = await listSounds(egg);
   // Only names that come from the folder itself, so nothing outside it can be read.
   if (fileName !== song && !lines.includes(fileName)) throw new Error("Unknown sound.");
-  const file = path.join(folderOf(egg), fileName);
+  const file = path.join(await folderOf(egg), fileName);
   if ((await stat(file)).size > MAX_FILE_BYTES) throw new Error("The sound file is too large.");
   return readFile(file);
 }
 
 export async function openSoundsFolder(): Promise<void> {
-  await Promise.all(EASTER_EGGS.map((egg) => mkdir(folderOf(egg), { recursive: true })));
-  await writeFile(path.join(soundsFolder(), "README.txt"), README);
-  const error = await shell.openPath(soundsFolder());
+  const folder = userSoundsFolder();
+  await Promise.all(EASTER_EGGS.map((egg) => mkdir(path.join(folder, egg), { recursive: true })));
+  await writeFile(path.join(folder, "README.txt"), README);
+  const error = await shell.openPath(folder);
   if (error) throw new Error(error);
 }

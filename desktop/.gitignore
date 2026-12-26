@@ -95,6 +95,3 @@ out/
 bin/ffmpeg
 bin/ffmpeg.exe
 bin/.ffmpeg-version
-
-# Songs and voices put here by hand: protected works, never in the repository
-/easter-eggs/

@@ -205,14 +205,18 @@ prima volta, per ogni avvio, che si apre la pagina della serie.
 | Steins;Gate | `el psy kongroo`, `steinsgate`, `steins;gate`, `1.048596` | misuratore di divergenza |
 | Darling in the Franxx | `002`, `zero two`, `darling` | due uccelli, accento rosso finché non si riscrive |
 
-Disegni originali: non aggiungere immagini, loghi o audio delle serie. Le scene non bloccano i clic.
+Disegni originali: non aggiungere immagini o loghi delle serie. Le scene non bloccano i clic.
 
 Audio (`easter-egg-sound.ts`): la musica dura quanto la scena (`SCENE_TIMES`), la battuta è estratta a
-sorte come da un mazzo: stessa probabilità, nessuna si ripete prima delle altre. Una battuta lunga allunga la scena. Nel repository ci sono solo musiche originali suonate dal browser
-(`scene-music.ts`). Canzoni e voci scelte dalla persona stanno in `desktop/easter-eggs/<serie>/` quando
-si avvia la build da `desktop/out`, altrimenti in `%APPDATA%/<app>/easter-eggs/<serie>/`:
-`song.mp3` (o `song 1m29.mp3` per partire da 1:29) è la musica, ogni altro file è una battuta e il suo nome
-è il testo mostrato. **Non committare mai quei file**: sono opere protette.
+sorte come da un mazzo: stessa probabilità, nessuna si ripete prima delle altre. Una battuta lunga
+allunga la scena. L'app include musiche, battute e le tracce intere da cui sono tratte in
+`desktop/easter-eggs/` (le tracce intere stanno in `originali/` e non vengono lette). Restano opere
+dei rispettivi titolari e non sono coperte dalla AGPL: vedi `NOTICE`. Se la persona mette dei file in
+`%APPDATA%/<app>/easter-eggs/<serie>/`, quelli sostituiscono per quella scena il set incluso; una
+build avviata da `desktop/out` legge `desktop/easter-eggs` quando non ce ne sono. `song.mp3` (o
+`song 1m29.mp3` per partire da 1:29) è la musica, ogni altro file è una battuta e il suo nome è il
+testo mostrato. Senza canzone l'app suona la musica originale di `scene-music.ts`; senza battute
+mostra solo il testo.
 
 ### 7.6 Regole
 

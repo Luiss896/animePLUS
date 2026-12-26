@@ -77,6 +77,17 @@ by its own license. Notable ones:
 The licenses of these components are not affected by the terms above.
 
 --------------------------------------------------------------------------
+EASTER EGG AUDIO
+--------------------------------------------------------------------------
+
+The desktop/easter-eggs folder contains short audio excerpts and full-length
+music tracks from third-party works (Frieren, Steins;Gate and Darling in the
+FranXX), included as hidden-scene easter eggs. They remain the property of
+their respective rights holders and are not licensed under the AGPL-3.0-or-
+later. The project grants no rights to these recordings; remove the folder
+from your copy if you are not entitled to use or redistribute it.
+
+--------------------------------------------------------------------------
 DISCLAIMER
 --------------------------------------------------------------------------
 

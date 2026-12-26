@@ -59,8 +59,14 @@ const config: ForgeConfig = {
      * Ship ffmpeg alongside the app so the main process can execute it from a
      * packaged build. The binary is downloaded into bin/ by scripts/download-ffmpeg.mjs
      * (npm install / package) — it is not committed.
+     *
+     * Ship the easter egg sounds too: the main process reads them from
+     * process.resourcesPath when the person has not put their own files in the
+     * user data folder.
      */
-    extraResource: isWindows ? ["bin/ffmpeg.exe"] : ["bin/ffmpeg"],
+    extraResource: isWindows
+      ? ["bin/ffmpeg.exe", "easter-eggs"]
+      : ["bin/ffmpeg", "easter-eggs"],
   },
   rebuildConfig: {},
   /*
