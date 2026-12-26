@@ -1,7 +1,7 @@
 {
   "name": "animeplus",
   "productName": "animePLUS",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "animePLUS: a desktop anime app with a provider-based architecture, live host switching, Italian subtitles and Anime4K WebGPU upscaling.",
   "repository": {
     "type": "git",
