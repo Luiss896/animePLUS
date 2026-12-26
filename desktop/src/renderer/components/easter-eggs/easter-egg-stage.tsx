@@ -7,13 +7,13 @@ import { DivergenceMeter } from "./divergence-meter";
 import { playSceneSound, prepareScene } from "./easter-egg-sound";
 import { onEasterEgg, useSecretWords } from "./easter-eggs";
 import { FlowerField } from "./flower-field";
+import { OneWingedBirds } from "./one-winged-birds";
 import type { SceneLine, SceneProps } from "./scenes";
-import { PairedBirdsScene } from "./paired-birds-scene";
 
 const SCENES: Record<EasterEgg, React.ComponentType<SceneProps>> = {
   frieren: FlowerField,
   "steins-gate": DivergenceMeter,
-  "zero-two": PairedBirdsScene,
+  "zero-two": OneWingedBirds,
 };
 
 /** Plays the easter eggs over the app, one at a time. They never take a click. */

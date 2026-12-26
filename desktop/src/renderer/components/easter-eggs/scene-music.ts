@@ -347,7 +347,7 @@ const oneWingEach: SceneMusic = (context, output, start) => {
     [meet, 0.95, ["Gb3", "Bb3", "Db4", "F4"], "Gb2"],
     [meet + 0.95, 0.95, ["Ab3", "C4", "Eb4", "Gb4"], "Ab2"],
     [leave, 1.05, ["Bb3", "Db4", "F4", "Ab4"], "Bb2"],
-    [leave + 1.05, 2.6, ["Db4", "F4", "Ab4", "Eb5"], "Db2"],
+    [leave + 1.05, 1.35, ["Db4", "F4", "Ab4", "Eb5"], "Db2"],
   ];
   for (const [at, length, notes, bass] of chords) {
     strings(context, room, notes, start + at, length, 0.036, 2600);

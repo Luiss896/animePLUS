@@ -19,7 +19,7 @@ export interface SceneProps {
 export const SCENE_TIMES: Record<EasterEgg, { length: number; line: number }> = {
   frieren: { length: 8.5, line: 1.6 },
   "steins-gate": { length: 6.4, line: 2.94 },
-  "zero-two": { length: 8.6, line: 2.95 },
+  "zero-two": { length: 7, line: 2.9 },
 };
 
 /** What is read on screen when the person has not added lines of their own. */
