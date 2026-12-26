@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 
 import { HoverOverlay } from "@/renderer/components/koma/hover-overlay";
 import { ProgressLine } from "@/renderer/components/koma/progress-line";
+import { EmptyState } from "@/renderer/components/koma/empty-state";
 import { PAGE_CLASS, PageHeader } from "@/renderer/components/page-header";
 import { Button } from "@/renderer/components/ui/button";
 import {
@@ -15,30 +16,24 @@ import {
 } from "@/renderer/components/ui/dropdown-menu";
 import { Skeleton } from "@/renderer/components/ui/skeleton";
 import { useResumeHistoryEntry } from "@/renderer/hooks/use-resume-history-entry";
+import { isCompleted } from "@/renderer/hooks/use-watched-episodes";
 import { formatDurationMs } from "@/renderer/lib/format-duration";
 import { cn } from "@/renderer/lib/utils";
 import type { HistoryEntry } from "@/shared/types";
 
 const HISTORY_SKELETON_ROWS = 8;
 
-const COMPLETED_FRACTION = 0.95;
-
 function progressLabel(entry: HistoryEntry): string {
   const total = entry.totalDurationMs;
   const cur = entry.currentDurationMs;
   if (total > 0) {
-    if (isWatchCompleted(entry)) return `Finished, ${formatDurationMs(total)}`;
+    if (isCompleted(entry)) return `Finished, ${formatDurationMs(total)}`;
     return `${formatDurationMs(cur)} of ${formatDurationMs(total)}`;
   }
   if (cur > 0) {
     return formatDurationMs(cur);
   }
   return "Not started";
-}
-
-function isWatchCompleted(entry: HistoryEntry): boolean {
-  const total = entry.totalDurationMs;
-  return total > 0 && entry.currentDurationMs >= total * COMPLETED_FRACTION;
 }
 
 /** Local Monday 00:00 for the calendar week containing `nowMs`. */
@@ -177,14 +172,11 @@ export function HistoryPage() {
   }, [load]);
 
   const goToShow = useCallback(
-    async (entry: HistoryEntry) => {
-      try {
-        await window.streamProvider.setActiveProvider(entry.provider);
-      } catch {
-        // best-effort; show route also carries providerId
-      }
+    (entry: HistoryEntry) => {
       navigate(
-        `/show/${encodeURIComponent(entry.episode.id)}?providerId=${encodeURIComponent(entry.episode.providerId)}`
+        `/show/${encodeURIComponent(entry.episode.id)}?providerId=${encodeURIComponent(entry.episode.providerId)}`,
+        // Only for this show: the host chosen in Settings stays as it is.
+        { state: { provider: entry.provider } }
       );
     },
     [navigate]
@@ -225,7 +217,7 @@ export function HistoryPage() {
       {loading ? (
         <HistorySkeleton />
       ) : empty ? (
-        <p className="text-muted-foreground">No watch history yet.</p>
+        <EmptyState>No watch history yet.</EmptyState>
       ) : (
         days.map((day) => (
           <section key={day.key} className="flex flex-col gap-3">

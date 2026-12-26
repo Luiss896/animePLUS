@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from "@/renderer/lib/motion";
 import { Theme } from "@/shared/types/theme";
 
 const THEME_KEY = "theme";
@@ -66,10 +67,28 @@ export async function syncThemeWithLocal() {
   await setTheme(local);
 }
 
+type ViewTransitionDocument = Document & {
+  startViewTransition: (update: () => void) => { finished: Promise<void> };
+};
+
 function updateDocumentTheme(isDarkMode: boolean) {
-  if (!isDarkMode) {
-    document.documentElement.classList.remove("dark");
-  } else {
-    document.documentElement.classList.add("dark");
+  const root = document.documentElement;
+  if (root.classList.contains("dark") === isDarkMode) return;
+
+  const update = () => root.classList.toggle("dark", isDarkMode);
+  // Before the first render there is no page to turn.
+  const hasPage = Boolean(document.getElementById("app")?.childElementCount);
+  if (!hasPage || prefersReducedMotion()) {
+    update();
+    return;
   }
+
+  // Night and day replace each other like the turn of a page; see `data-nav` in global.css.
+  root.dataset.nav = "theme";
+  void (document as ViewTransitionDocument)
+    .startViewTransition(update)
+    .finished.catch(() => undefined)
+    .then(() => {
+      if (root.dataset.nav === "theme") delete root.dataset.nav;
+    });
 }

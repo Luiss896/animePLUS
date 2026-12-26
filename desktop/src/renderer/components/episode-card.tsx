@@ -2,6 +2,7 @@ import { Check, X } from "lucide-react";
 import React, { type CSSProperties } from "react";
 
 import { HoverOverlay } from "@/renderer/components/koma/hover-overlay";
+import { InkImage } from "@/renderer/components/koma/ink-image";
 import { ProgressLine } from "@/renderer/components/koma/progress-line";
 import { formatDurationMs } from "@/renderer/lib/format-duration";
 import { cn } from "@/renderer/lib/utils";
@@ -73,16 +74,12 @@ export function EpisodeCard({
         onClick={onClick}
         disabled={disabled}
         aria-label={`Episode ${episodeIndex}${title ? `, ${title}` : ""}${watched ? ", watched" : ""}`}
-        className="oa-thumb peer relative block aspect-video w-full overflow-hidden bg-muted outline-none"
+        className="oa-thumb oa-tilt peer relative block aspect-video w-full overflow-hidden bg-muted outline-none"
         data-play-origin
       >
         {thumbnailUrl ? (
-          <img
+          <InkImage
             src={thumbnailUrl}
-            alt=""
-            draggable={false}
-            loading="lazy"
-            decoding="async"
             className={cn("oa-zoom h-full w-full object-cover", watched && "oa-seen")}
           />
         ) : null}

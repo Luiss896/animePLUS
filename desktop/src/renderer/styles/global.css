@@ -20,50 +20,54 @@
   font-family: "Shippori Antique";
   font-weight: 400;
   font-display: block;
-  src: url("../assets/fonts/shippori-antique-latin-400-normal.woff2")
-    format("woff2");
-  unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6,
-    U+2DA, U+2DC, U+300-301, U+303, U+308, U+2002, U+2009, U+200B, U+2013-2014,
-    U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044,
-    U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  src: url("../assets/fonts/shippori-antique-latin-400-normal.woff2") format("woff2");
+  unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301,
+    U+303, U+308, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026,
+    U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
   font-family: "Zen Kaku Gothic New";
   font-weight: 500;
   font-display: block;
-  src: url("../assets/fonts/zen-kaku-gothic-new-latin-500-normal.woff2")
-    format("woff2");
-  unicode-range: U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC,
-    U+300-301, U+303, U+308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022,
-    U+2026, U+2039-203A, U+2044, U+20AC, U+2191, U+2193, U+2212, U+2215;
+  src: url("../assets/fonts/zen-kaku-gothic-new-latin-500-normal.woff2") format("woff2");
+  unicode-range: U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303, U+308,
+    U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2191,
+    U+2193, U+2212, U+2215;
 }
 @font-face {
   font-family: "Zen Kaku Gothic New";
   font-weight: 500;
   font-display: block;
-  src: url("../assets/fonts/zen-kaku-gothic-new-latin-ext-500-normal.woff2")
-    format("woff2");
-  unicode-range: U+20, U+A0, U+174-178, U+300-301, U+303, U+308, U+1E80-1E85,
-    U+1E9E, U+1EF2-1EF3;
+  src: url("../assets/fonts/zen-kaku-gothic-new-latin-ext-500-normal.woff2") format("woff2");
+  unicode-range: U+20, U+A0, U+174-178, U+300-301, U+303, U+308, U+1E80-1E85, U+1E9E, U+1EF2-1EF3;
 }
 @font-face {
   font-family: "Zen Kaku Gothic New";
   font-weight: 700;
   font-display: block;
-  src: url("../assets/fonts/zen-kaku-gothic-new-latin-700-normal.woff2")
-    format("woff2");
-  unicode-range: U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC,
-    U+300-301, U+303, U+308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022,
-    U+2026, U+2039-203A, U+2044, U+20AC, U+2191, U+2193, U+2212, U+2215;
+  src: url("../assets/fonts/zen-kaku-gothic-new-latin-700-normal.woff2") format("woff2");
+  unicode-range: U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303, U+308,
+    U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2191,
+    U+2193, U+2212, U+2215;
 }
 @font-face {
   font-family: "Zen Kaku Gothic New";
   font-weight: 700;
   font-display: block;
-  src: url("../assets/fonts/zen-kaku-gothic-new-latin-ext-700-normal.woff2")
-    format("woff2");
-  unicode-range: U+20, U+A0, U+174-178, U+300-301, U+303, U+308, U+1E80-1E85,
-    U+1E9E, U+1EF2-1EF3;
+  src: url("../assets/fonts/zen-kaku-gothic-new-latin-ext-700-normal.woff2") format("woff2");
+  unicode-range: U+20, U+A0, U+174-178, U+300-301, U+303, U+308, U+1E80-1E85, U+1E9E, U+1EF2-1EF3;
+}
+
+/* Only the few signs that are used: sound effects and the tubes of the divergence meter. */
+@font-face {
+  font-family: "Reggae One";
+  font-display: block;
+  src: url("../assets/fonts/reggae-one-sfx-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Nixie One";
+  font-display: block;
+  src: url("../assets/fonts/nixie-one-digits-400-normal.woff2") format("woff2");
 }
 
 /*
@@ -144,6 +148,18 @@
     --switch-off: 212 9.2% 32%;
     color-scheme: dark;
   }
+
+  /* Easter egg: Zero Two's red and pink take the place of the violet. */
+  :root[data-zero-two] {
+    --primary: 347 66% 46%;
+    --accent-solid: 347 66% 46%;
+    --accent-glow: 347 66% 46%;
+    --highlight: 347 66% 46%;
+  }
+  .dark[data-zero-two] {
+    --accent-glow: 348 88% 76%;
+    --highlight: 348 88% 76%;
+  }
 }
 
 @layer base {
@@ -191,7 +207,7 @@
 
    All animation is plain CSS — no animation library is installed and none is
    needed. Everything here is decorative: the app is fully usable with motion
-   disabled, which is what the `prefers-reduced-motion` block at the bottom
+   disabled, which is what the `data-motion="reduced"` block at the bottom
    enforces.
    ========================================================================== */
 
@@ -238,12 +254,7 @@
 
   /* Parallelogram thumbnail; `--cut` is how far the edge leans, in pixels. */
   .oa-cut {
-    clip-path: polygon(
-      var(--cut, 12px) 0,
-      100% 0,
-      calc(100% - var(--cut, 12px)) 100%,
-      0 100%
-    );
+    clip-path: polygon(var(--cut, 12px) 0, 100% 0, calc(100% - var(--cut, 12px)) 100%, 0 100%);
   }
 
   /* ---------------------------------------------------------------------- */
@@ -285,14 +296,80 @@
     opacity: 0.5;
   }
 
+  /* On a layer of its own: the filter must not run again while the colour moves. */
+  .oa-halftone-ink {
+    will-change: transform;
+  }
+
+  /*
+   * The colour enters behind a leaning edge and leaves on the other side. 16% is the
+   * lean over the height of a wide panel.
+   */
   .oa-halftone-colour {
-    opacity: 0;
-    transition: opacity 200ms ease;
+    clip-path: polygon(0 0, 0 0, -16% 100%, -16% 100%);
+    transition: clip-path 420ms var(--ease-koma);
+    will-change: clip-path;
+  }
+
+  .oa-halftone-colour > img {
+    transition: transform 900ms var(--ease-koma);
+  }
+
+  [data-alive] > .oa-halftone .oa-halftone-colour {
+    animation: oa-come-alive 7000ms cubic-bezier(0.6, 0, 0.2, 1);
+  }
+
+  [data-alive] > .oa-halftone .oa-halftone-colour > img {
+    animation: oa-breathe 7000ms linear;
   }
 
   .group\/koma:hover .oa-halftone-colour,
-  .group\/koma:focus-visible .oa-halftone-colour {
-    opacity: 1;
+  .group\/koma:focus-within .oa-halftone-colour {
+    animation: none !important;
+    clip-path: polygon(0 0, 116% 0, 100% 100%, -16% 100%);
+  }
+
+  .group\/koma:hover .oa-halftone-colour > img {
+    animation: none !important;
+    transform: scale(1.05);
+  }
+
+  /*
+   * Panels slide into place along their cut, then drift with the pointer. The two
+   * use different properties (`transform` and `translate`) so they can overlap.
+   */
+  .oa-panel {
+    animation: oa-panel-in 700ms var(--ease-koma) backwards;
+    animation-delay: calc(80ms + var(--oa-i) * 110ms);
+    translate: calc(var(--oa-px, 0) * var(--oa-depth, -10px))
+      calc(var(--oa-py, 0) * var(--oa-depth, -10px));
+    transition: translate 700ms cubic-bezier(0.2, 0.7, 0.3, 1);
+    will-change: transform, translate;
+  }
+
+  .oa-panel:nth-child(2) {
+    --oa-from: -70px;
+    --oa-depth: 9px;
+  }
+
+  .oa-panel:nth-child(3) {
+    --oa-from: 70px;
+    --oa-depth: -5px;
+  }
+
+  /* Halftone picture behind the head of a series page, fading into the ground. */
+  .oa-backdrop {
+    position: absolute;
+    z-index: -1;
+    top: -60px;
+    right: 0;
+    width: 68%;
+    height: 560px;
+    opacity: 0.22;
+    pointer-events: none;
+    mask-image: linear-gradient(to top, transparent, black 60%, black 72%, transparent),
+      linear-gradient(to right, transparent, black 70%);
+    mask-composite: intersect;
   }
 
   /* ---------------------------------------------------------------------- */
@@ -328,6 +405,131 @@
   .group:hover .oa-zoom,
   .group:focus-visible .oa-zoom {
     transform: scale(1.05);
+  }
+
+  /* Covers lean towards the pointer and catch the light; see `koma/pointer-life.tsx`. */
+  .oa-tilt {
+    transform: perspective(760px) rotateX(var(--oa-tilt-x, 0deg)) rotateY(var(--oa-tilt-y, 0deg));
+    transition: transform 260ms var(--ease-koma);
+  }
+
+  .oa-tilt::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(
+      circle at var(--oa-light-x, 50%) var(--oa-light-y, 0%),
+      rgb(255 255 255 / 0.22),
+      transparent 55%
+    );
+    opacity: 0;
+    transition: opacity 260ms ease;
+  }
+
+  .group:hover .oa-tilt::after,
+  .oa-tilt:hover::after {
+    opacity: 1;
+  }
+
+  /* Pictures arrive as grey ink and take their colour. */
+  .oa-ink-image {
+    opacity: 0;
+    filter: grayscale(1) contrast(1.7) brightness(1.3);
+  }
+
+  .oa-ink-image-loaded {
+    animation: oa-develop 620ms ease-out;
+    opacity: 1;
+    filter: none;
+  }
+
+  /* Colour of a seen episode; repeated here because the rule above comes later. */
+  .oa-ink-image-loaded.oa-seen {
+    animation: none;
+    filter: grayscale(1);
+    opacity: 0.5;
+  }
+
+  .group:hover .oa-ink-image-loaded.oa-seen {
+    filter: none;
+    opacity: 1;
+  }
+
+  /* Lines of impact where a control was pressed. */
+  .oa-impact {
+    position: fixed;
+    z-index: 190;
+    pointer-events: none;
+  }
+
+  .oa-impact > i {
+    position: absolute;
+    left: -1px;
+    top: 0;
+    width: 2.5px;
+    height: var(--reach);
+    background: hsl(var(--accent-glow));
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+    transform-origin: 50% 0;
+    animation: oa-impact 380ms cubic-bezier(0.1, 0.8, 0.3, 1) both;
+  }
+
+  /* Dots of `koma/ink-field.tsx`: above the ground of the page, under everything else. */
+  .oa-ink-field {
+    position: fixed;
+    z-index: -1;
+    top: 60px;
+    left: 76px;
+    width: calc(100% - 76px);
+    height: calc(100% - 60px);
+    pointer-events: none;
+  }
+
+  /* Placeholder: a band of dots runs through it, like a screen being laid on paper. */
+  .oa-skeleton {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .oa-skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle, hsl(var(--accent-glow) / 0.5) 34%, transparent 40%) 0 0 /
+      7px 7px;
+    mask-image: linear-gradient(99deg, transparent 35%, black 50%, transparent 65%);
+    mask-size: 300% 100%;
+    animation: oa-lay-screen 1500ms linear infinite;
+  }
+
+  /* Progress grows to its value the first time it is seen. */
+  .oa-fill {
+    transform-origin: left;
+    animation: oa-fill 900ms 250ms var(--ease-koma) backwards;
+  }
+
+  /* Sound written on the page while an episode loads. Moves "on twos", as the lines do. */
+  .oa-sfx {
+    position: relative;
+    display: flex;
+    gap: 10px;
+    padding-bottom: 14px;
+    font-family: "Reggae One", sans-serif;
+    font-size: 62px;
+    line-height: 1;
+    color: white;
+    -webkit-text-stroke: 7px hsl(var(--accent-solid));
+    paint-order: stroke fill;
+    transform: skewX(var(--slant));
+  }
+
+  .oa-sfx > span {
+    animation:
+      oa-rumble 420ms steps(1) infinite,
+      oa-sfx-in 360ms var(--ease-koma) backwards;
+    animation-delay: calc(var(--oa-i) * -130ms), calc(var(--oa-i) * 110ms);
+    translate: 0 calc(var(--oa-i) * 7px);
   }
 
   /* Seen episodes lose their colour: a list shows what is left at a glance. */
@@ -465,12 +667,31 @@
     transform: scaleX(1);
   }
 
-  .oa-logo svg {
+  /* The plus turns over by itself now and then, as if it blinked. */
+  .oa-logo-plus {
     transition: transform 360ms var(--ease-koma);
+    animation: oa-blink 13s var(--ease-koma) infinite;
   }
 
-  .oa-logo:hover svg {
+  .oa-logo:hover .oa-logo-plus {
+    animation: none;
     transform: rotate(90deg);
+  }
+
+  .oa-horns {
+    position: absolute;
+    left: 0;
+    top: -4px;
+    width: 19px;
+    height: 8px;
+    fill: hsl(350 85% 56%);
+    transform: scaleY(0);
+    transform-origin: bottom;
+    transition: transform 420ms cubic-bezier(0.3, 1.8, 0.5, 1);
+  }
+
+  [data-zero-two] .oa-horns {
+    transform: none;
   }
 
   /* The heart fills with a small beat when a show becomes a favourite. */
@@ -564,6 +785,31 @@
 
   .oa-rail-item:hover .oa-rail-icon {
     transform: translateX(3px) scale(1.1);
+    animation-duration: 560ms;
+    animation-timing-function: var(--ease-koma);
+  }
+
+  /* Each icon does what it stands for. */
+  .oa-rail-item:hover .oa-icon-hop {
+    animation-name: oa-hop;
+  }
+  .oa-rail-item:hover .oa-icon-look {
+    animation-name: oa-look;
+  }
+  .oa-rail-item:hover .oa-icon-drop {
+    animation-name: oa-drop;
+  }
+  .oa-rail-item:hover .oa-icon-rewind {
+    animation-name: oa-rewind;
+  }
+  .oa-rail-item:hover .oa-icon-flip {
+    animation-name: oa-flip;
+  }
+  .oa-rail-item:hover .oa-icon-nod {
+    animation-name: oa-nod;
+  }
+  .oa-rail-item:hover .oa-icon-turn {
+    animation-name: oa-turn;
   }
 
   .oa-rail-hint {
@@ -574,6 +820,360 @@
 
   .oa-rail-item:hover .oa-rail-hint {
     transform: skewX(var(--slant)) scaleY(1);
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Opening                                                                */
+  /* ---------------------------------------------------------------------- */
+
+  .oa-intro {
+    position: fixed;
+    inset: 0;
+    z-index: 210;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  /* Two halves of a page, each with a violet one under it that follows late. */
+  .oa-intro-half {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(-50vw - 10vh);
+    /* The halves overlap in the middle, or the seam shows as a hairline. */
+    width: calc(100vw + 10vh + 2px);
+    background: hsl(var(--background));
+    transform: skewX(var(--slant));
+    z-index: 1;
+    animation: oa-open-left 620ms 930ms cubic-bezier(0.7, 0, 0.15, 1) both;
+  }
+
+  .oa-intro-right {
+    left: auto;
+    right: calc(-50vw - 10vh);
+    animation-name: oa-open-right;
+  }
+
+  .oa-intro-violet {
+    z-index: 0;
+    background: hsl(var(--accent-solid));
+    animation-delay: 1010ms;
+  }
+
+  .oa-intro-logo {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    animation: oa-intro-out 200ms 900ms ease-in forwards;
+  }
+
+  .oa-intro-logo > span {
+    zoom: 4;
+    animation: oa-stamp 340ms 80ms cubic-bezier(0.2, 1.3, 0.4, 1) both;
+  }
+
+  .oa-intro-logo .oa-logo-plus {
+    animation: oa-plus-lands 420ms 360ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Easter eggs                                                            */
+  /* ---------------------------------------------------------------------- */
+
+  .oa-scene-caption {
+    position: absolute;
+    left: 50%;
+    bottom: 17%;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 14px 26px 15px;
+    background: hsl(var(--background));
+    border: 2px solid hsl(var(--foreground));
+    translate: -50% 0;
+    animation: oa-caption 4s both;
+  }
+
+  .oa-divergence {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding-bottom: 90px;
+    background: repeating-linear-gradient(to bottom, rgb(0 0 0 / 0.25) 0 1px, transparent 1px 3px),
+      rgb(8 7 6 / 0.88);
+    animation: oa-switch-on linear both;
+  }
+
+  .oa-divergence-meter {
+    display: flex;
+    gap: 8px;
+    padding: 26px 30px 0;
+    border-bottom: 20px solid #2b211b;
+    animation: oa-static 300ms steps(1) infinite;
+  }
+
+  .oa-divergence-meter[data-settled] {
+    animation: oa-settle 500ms ease-out;
+  }
+
+  .oa-nixie {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 82px;
+    height: 148px;
+    border: 1px solid rgb(255 214 170 / 0.22);
+    border-bottom: 0;
+    border-radius: 40px 40px 6px 6px;
+    background: linear-gradient(100deg, rgb(255 255 255 / 0.13) 8%, transparent 26%),
+      repeating-linear-gradient(60deg, rgb(255 200 150 / 0.05) 0 1px, transparent 1px 6px),
+      radial-gradient(circle at 50% 60%, rgb(255 110 30 / 0.2), transparent 70%);
+    font-family: "Nixie One", serif;
+    font-size: 88px;
+    line-height: 1;
+  }
+
+  .oa-nixie-off,
+  .oa-nixie-on {
+    grid-area: 1 / 1;
+  }
+
+  .oa-nixie-off {
+    color: rgb(255 210 170 / 0.09);
+  }
+
+  .oa-nixie-on {
+    color: #ffc58a;
+    opacity: 0.75;
+    text-shadow:
+      0 0 5px #ff8a2b,
+      0 0 18px #ff6a13,
+      0 0 44px rgb(255 90 10 / 0.8);
+  }
+
+  .oa-nixie[data-stopped] .oa-nixie-on {
+    opacity: 1;
+    animation: oa-lit 260ms ease-out;
+  }
+
+  /*
+   * Drawn in ink like the rest of the page. When it wakes up the colours arrive, as
+   * for the panels of the Home: every fill is a variable, and the phase changes them.
+   */
+  .oa-mimic {
+    --wood: hsl(var(--muted));
+    --metal: hsl(var(--input));
+    --line: hsl(var(--muted-foreground));
+    --lock: hsl(var(--accent-glow));
+    --throat: hsl(var(--background));
+  }
+  .oa-mimic[data-phase="eating"] {
+    --wood: #8a5230;
+    --metal: #d9a441;
+    --line: #2a1610;
+    --lock: #f3cf6b;
+    --throat: #3a0d1c;
+  }
+  .oa-mimic svg path,
+  .oa-mimic svg circle {
+    transition:
+      fill 260ms,
+      stroke 260ms;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .oa-mimic-shadow {
+    fill: hsl(var(--foreground) / 0.08);
+    transform-origin: 160px 246px;
+  }
+  .oa-mimic-wood {
+    fill: var(--wood);
+    stroke: var(--line);
+    stroke-width: 3;
+  }
+  .oa-mimic-grain {
+    fill: none;
+    stroke: var(--line);
+    stroke-width: 1.6;
+    opacity: 0.55;
+  }
+  .oa-mimic-tone {
+    fill: url("#oa-mimic-dots");
+    opacity: 0.4;
+  }
+  .oa-mimic-metal {
+    fill: var(--metal);
+    stroke: var(--line);
+    stroke-width: 2;
+  }
+  .oa-mimic-rivet {
+    fill: var(--line);
+  }
+  .oa-mimic-lock {
+    fill: var(--lock);
+    stroke: var(--line);
+    stroke-width: 2.5;
+  }
+  .oa-mimic-keyhole {
+    fill: hsl(var(--background));
+    stroke: none;
+  }
+  .oa-mimic-throat {
+    fill: var(--throat);
+  }
+  .oa-mimic-teeth {
+    fill: hsl(var(--paper));
+    stroke: var(--line);
+    stroke-width: 1.8;
+  }
+  .oa-mimic-eyes {
+    fill: hsl(var(--accent-glow));
+    opacity: 0;
+    transition: opacity 160ms;
+  }
+  .oa-mimic-impact {
+    fill: hsl(var(--foreground));
+    opacity: 0;
+    transform-origin: 160px 130px;
+  }
+
+  .oa-mimic-tights {
+    fill: none;
+    stroke: #f4f1ec;
+    stroke-width: 19;
+  }
+  .oa-mimic-boot {
+    fill: #6b3f2a;
+    stroke: #2a1610;
+    stroke-width: 2.5;
+  }
+  .oa-mimic-cuff {
+    fill: #d9a441;
+    stroke: #2a1610;
+    stroke-width: 2;
+  }
+  .oa-mimic-skirt {
+    fill: #fbfaf7;
+    stroke: #2a1610;
+    stroke-width: 2.5;
+  }
+  .oa-mimic-hem {
+    fill: none;
+    stroke: #d9a441;
+    stroke-width: 4;
+  }
+  .oa-mimic-tongue {
+    fill: none;
+    stroke: #d8486a;
+    stroke-width: 24;
+    transform-origin: 206px 146px;
+    transform: scaleY(0);
+  }
+  .oa-mimic-tongue-line {
+    stroke: #a32a4b;
+    stroke-width: 3;
+  }
+
+  .oa-mimic-whole {
+    transform-origin: 160px 244px;
+  }
+  .oa-mimic-lid {
+    transform-origin: 160px 142px;
+    transition: transform 220ms var(--ease-koma);
+  }
+  .oa-mimic-victim {
+    visibility: hidden;
+  }
+  .oa-mimic-leg {
+    transform-origin: 160px 130px;
+  }
+  .oa-mimic-shin {
+    transform-origin: 160px 84px;
+  }
+
+  /* Alone: it cannot keep still for long. */
+  .oa-mimic[data-phase="shut"] .oa-mimic-whole {
+    animation: oa-mimic-fidget 5.2s 1.2s infinite;
+  }
+  .oa-mimic[data-phase="shut"] .oa-mimic-lid {
+    animation: oa-mimic-peek 5.2s 1.2s infinite;
+  }
+
+  /* Watched: two eyes in the dark, and it trembles for hunger. */
+  .oa-mimic[data-phase="shut"]:is(:hover, :focus-visible) .oa-mimic-whole {
+    animation: oa-mimic-tremble 130ms linear infinite;
+  }
+  .oa-mimic[data-phase="shut"]:is(:hover, :focus-visible) .oa-mimic-lid {
+    animation: none;
+    transform: translateY(-26px) rotate(-2deg);
+  }
+  .oa-mimic[data-phase="shut"]:is(:hover, :focus-visible) .oa-mimic-eyes {
+    opacity: 1;
+    animation: oa-mimic-blink 2.4s 500ms infinite;
+    transform-origin: 160px 128px;
+  }
+
+  /* Dinner: it opens wide, somebody falls in head first, it chews. */
+  .oa-mimic[data-phase="eating"] .oa-mimic-lid {
+    transform: translateY(-40px) rotate(-3deg);
+    animation:
+      oa-mimic-snap 520ms both,
+      oa-mimic-chew 460ms 520ms ease-in-out infinite alternate;
+  }
+  .oa-mimic[data-phase="eating"] .oa-mimic-whole {
+    animation:
+      oa-mimic-jump 520ms both,
+      oa-mimic-gulp 460ms 520ms ease-in-out infinite alternate;
+  }
+  .oa-mimic[data-phase="eating"] .oa-mimic-impact {
+    animation: oa-mimic-impact 420ms 380ms ease-out both;
+  }
+  .oa-mimic[data-phase="eating"] .oa-mimic-victim {
+    visibility: visible;
+    animation: oa-mimic-fall 380ms cubic-bezier(0.5, 0, 0.9, 0.6) both;
+  }
+  .oa-mimic[data-phase="eating"] .oa-mimic-tongue {
+    transform: none;
+    animation:
+      oa-mimic-tongue 300ms 420ms cubic-bezier(0.2, 1.5, 0.4, 1) backwards,
+      oa-mimic-lick 920ms 720ms ease-in-out infinite alternate;
+  }
+  .oa-mimic-leg[data-side="left"] {
+    transform: translateX(-17px) rotate(-24deg);
+  }
+  .oa-mimic-leg[data-side="right"] {
+    transform: translateX(17px) rotate(20deg);
+  }
+  .oa-mimic[data-phase="eating"] .oa-mimic-leg[data-side="left"] {
+    animation: oa-mimic-kick-left 340ms 380ms ease-in-out infinite alternate;
+  }
+  .oa-mimic[data-phase="eating"] .oa-mimic-leg[data-side="right"] {
+    animation: oa-mimic-kick-right 340ms 210ms ease-in-out infinite alternate;
+  }
+  .oa-mimic[data-phase="eating"] .oa-mimic-shin {
+    animation: oa-mimic-shin 340ms 300ms ease-in-out infinite alternate;
+  }
+  .oa-mimic[data-phase="eating"] .oa-mimic-leg[data-side="left"] .oa-mimic-shin {
+    animation-delay: 470ms;
+  }
+
+  /* Out she goes. */
+  .oa-mimic[data-phase="spitting"] .oa-mimic-victim {
+    visibility: visible;
+    animation: oa-mimic-out 620ms cubic-bezier(0.2, 0.7, 0.5, 1) both;
+  }
+  .oa-mimic[data-phase="spitting"] .oa-mimic-lid {
+    animation: oa-mimic-close 620ms both;
+  }
+  .oa-mimic[data-phase="spitting"] .oa-mimic-whole {
+    animation: oa-mimic-recoil 620ms both;
+  }
+  .oa-mimic-says {
+    animation: oa-stamp 300ms cubic-bezier(0.2, 1.3, 0.4, 1) both;
+    transform-origin: left center;
   }
 
   /* Range input drawn like the player timeline: thin line, leaning handle. */
@@ -624,6 +1224,62 @@
     animation-delay: 150ms;
   }
 
+  /* A title is uncovered from the left by a leaning edge, as if it were being inked. */
+  .oa-heading {
+    animation: oa-ink-title 620ms var(--ease-koma) backwards;
+  }
+
+  /* Sections that wait to be scrolled to; see `koma/reveal.tsx`. */
+  .oa-page-enter > .oa-reveal {
+    animation: none;
+  }
+  .oa-reveal:not([data-revealed]) > * {
+    visibility: hidden;
+    animation: none;
+  }
+  .oa-reveal:not([data-revealed]) .oa-heading {
+    animation: none;
+  }
+
+  /* Cards are dealt on the page, first ones first. */
+  .oa-reveal[data-revealed] [data-carousel-item],
+  .oa-deal > * {
+    animation: oa-deal 560ms var(--ease-koma) backwards;
+    animation-delay: calc(var(--oa-n, 9) * 45ms);
+  }
+  .oa-reveal [data-carousel-item]:nth-child(1),
+  .oa-deal > :nth-child(1) {
+    --oa-n: 1;
+  }
+  .oa-reveal [data-carousel-item]:nth-child(2),
+  .oa-deal > :nth-child(2) {
+    --oa-n: 2;
+  }
+  .oa-reveal [data-carousel-item]:nth-child(3),
+  .oa-deal > :nth-child(3) {
+    --oa-n: 3;
+  }
+  .oa-reveal [data-carousel-item]:nth-child(4),
+  .oa-deal > :nth-child(4) {
+    --oa-n: 4;
+  }
+  .oa-reveal [data-carousel-item]:nth-child(5),
+  .oa-deal > :nth-child(5) {
+    --oa-n: 5;
+  }
+  .oa-reveal [data-carousel-item]:nth-child(6),
+  .oa-deal > :nth-child(6) {
+    --oa-n: 6;
+  }
+  .oa-reveal [data-carousel-item]:nth-child(7),
+  .oa-deal > :nth-child(7) {
+    --oa-n: 7;
+  }
+  .oa-reveal [data-carousel-item]:nth-child(8),
+  .oa-deal > :nth-child(8) {
+    --oa-n: 8;
+  }
+
   /* Staggered list entrance; `--oa-i` is set inline by the consumer. */
   .oa-stagger {
     animation: oa-fade-rise 340ms var(--ease-koma) backwards;
@@ -665,6 +1321,489 @@
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* The whole visit of the colour to a panel: in from the left, out to the right. */
+@keyframes oa-come-alive {
+  0% {
+    clip-path: polygon(0 0, 0 0, -16% 100%, -16% 100%);
+  }
+  17%,
+  83% {
+    clip-path: polygon(0 0, 116% 0, 100% 100%, -16% 100%);
+  }
+  100% {
+    clip-path: polygon(116% 0, 116% 0, 100% 100%, 100% 100%);
+  }
+}
+
+@keyframes oa-breathe {
+  to {
+    transform: scale(1.09);
+  }
+}
+
+@keyframes oa-panel-in {
+  from {
+    opacity: 0;
+    /* Along the cut: 0.158 pixels sideways for each one down, as `--slant`. */
+    transform: translate(calc(var(--oa-from, 70px) * -0.158), var(--oa-from, 70px));
+  }
+}
+
+@keyframes oa-develop {
+  from {
+    opacity: 0;
+    filter: grayscale(1) contrast(1.7) brightness(1.3);
+  }
+  45% {
+    opacity: 1;
+    filter: grayscale(1) contrast(1.5) brightness(1.1);
+  }
+}
+
+@keyframes oa-deal {
+  from {
+    opacity: 0;
+    transform: translate(46px, 14px) rotate(2.5deg);
+  }
+}
+
+@keyframes oa-ink-title {
+  from {
+    clip-path: polygon(-2% -15%, -2% -15%, -8% 115%, -8% 115%);
+  }
+  to {
+    clip-path: polygon(-2% -15%, 108% -15%, 102% 115%, -8% 115%);
+  }
+}
+
+@keyframes oa-impact {
+  from {
+    opacity: 1;
+    transform: rotate(var(--turn)) translateY(10px) scaleY(0.2);
+  }
+  55% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: rotate(var(--turn)) translateY(30px) scaleY(0.5);
+  }
+}
+
+@keyframes oa-lay-screen {
+  from {
+    mask-position: 100% 0;
+  }
+  to {
+    mask-position: 0 0;
+  }
+}
+
+@keyframes oa-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes oa-rumble {
+  0% {
+    transform: none;
+  }
+  25% {
+    transform: translate(2px, -3px) rotate(2deg);
+  }
+  50% {
+    transform: translate(-2px, 2px) rotate(-2deg) scale(1.03);
+  }
+  75% {
+    transform: translate(1px, 2px) rotate(1deg);
+  }
+}
+
+@keyframes oa-sfx-in {
+  from {
+    opacity: 0;
+    scale: 1.9;
+  }
+}
+
+@keyframes oa-blink {
+  0%,
+  94% {
+    transform: none;
+  }
+  100% {
+    transform: rotate(180deg);
+  }
+}
+
+@keyframes oa-hop {
+  30% {
+    transform: translate(3px, -6px) scale(1.08, 1.16);
+  }
+  60% {
+    transform: translate(3px, 1px) scale(1.2, 0.98);
+  }
+}
+@keyframes oa-look {
+  25% {
+    transform: translate(-1px, -3px) scale(1.1);
+  }
+  50% {
+    transform: translate(6px, -4px) scale(1.1);
+  }
+  75% {
+    transform: translate(6px, 2px) scale(1.1);
+  }
+}
+@keyframes oa-drop {
+  25% {
+    transform: translate(3px, -7px) scale(1.1);
+  }
+  65% {
+    transform: translate(3px, 3px) scale(1.14, 1);
+  }
+}
+@keyframes oa-rewind {
+  from {
+    transform: translateX(3px) rotate(360deg) scale(1.1);
+  }
+}
+@keyframes oa-flip {
+  from {
+    transform: translateX(3px) perspective(120px) rotateX(-180deg) scale(1.1);
+  }
+}
+@keyframes oa-nod {
+  25% {
+    transform: translateX(3px) rotate(-14deg) scale(1.1);
+  }
+  60% {
+    transform: translateX(3px) rotate(11deg) scale(1.1);
+  }
+}
+@keyframes oa-turn {
+  from {
+    transform: translateX(3px) rotate(-180deg) scale(1.1);
+  }
+}
+
+@keyframes oa-stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+@keyframes oa-plus-lands {
+  from {
+    opacity: 0;
+    transform: translate(6px, -12px) rotate(200deg) scale(2.4);
+  }
+}
+@keyframes oa-intro-out {
+  to {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+@keyframes oa-open-left {
+  to {
+    transform: translateX(calc(-50vw - 14vh)) skewX(var(--slant));
+  }
+}
+@keyframes oa-open-right {
+  to {
+    transform: translateX(calc(50vw + 14vh)) skewX(var(--slant));
+  }
+}
+
+@keyframes oa-mimic-fidget {
+  0%,
+  78%,
+  100% {
+    transform: none;
+  }
+  81% {
+    transform: scale(1.03, 0.95);
+  }
+  85% {
+    transform: translateY(-12px) rotate(-2.5deg) scale(0.98, 1.03);
+  }
+  89% {
+    transform: scale(1.03, 0.96);
+  }
+  92% {
+    transform: rotate(1.6deg);
+  }
+  95% {
+    transform: rotate(-1deg);
+  }
+}
+@keyframes oa-mimic-peek {
+  0%,
+  80%,
+  100% {
+    transform: none;
+  }
+  86% {
+    transform: translateY(-13px) rotate(-3deg);
+  }
+  89% {
+    transform: none;
+  }
+  92% {
+    transform: translateY(-5px) rotate(2deg);
+  }
+  95% {
+    transform: none;
+  }
+}
+@keyframes oa-mimic-tremble {
+  0%,
+  100% {
+    transform: translateX(-0.9px) rotate(-0.25deg);
+  }
+  50% {
+    transform: translateX(0.9px) rotate(0.25deg);
+  }
+}
+@keyframes oa-mimic-blink {
+  0%,
+  88%,
+  100% {
+    transform: none;
+  }
+  94% {
+    transform: scaleY(0.08);
+  }
+}
+@keyframes oa-mimic-snap {
+  0% {
+    transform: translateY(-26px);
+  }
+  14% {
+    transform: none;
+  }
+  38% {
+    transform: translateY(-104px) rotate(-11deg);
+  }
+  70% {
+    transform: translateY(-100px) rotate(-9deg);
+  }
+  86% {
+    transform: translateY(-26px);
+  }
+  100% {
+    transform: translateY(-40px) rotate(-3deg);
+  }
+}
+@keyframes oa-mimic-chew {
+  to {
+    transform: translateY(-58px) rotate(2deg);
+  }
+}
+@keyframes oa-mimic-jump {
+  0% {
+    transform: none;
+  }
+  14% {
+    transform: scale(1.08, 0.86);
+  }
+  38% {
+    transform: translateY(-10px) scale(0.95, 1.08);
+  }
+  70% {
+    transform: none;
+  }
+  86% {
+    transform: scale(1.1, 0.88);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes oa-mimic-gulp {
+  from {
+    transform: scale(1.025, 0.975) rotate(-0.8deg);
+  }
+  to {
+    transform: scale(0.985, 1.025) rotate(0.8deg);
+  }
+}
+@keyframes oa-mimic-impact {
+  0% {
+    opacity: 1;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.18);
+  }
+}
+@keyframes oa-mimic-fall {
+  0%,
+  20% {
+    opacity: 0;
+    transform: translateY(-230px) rotate(16deg);
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes oa-mimic-tongue {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes oa-mimic-lick {
+  to {
+    transform: scale(1.04, 1.14) skewX(-7deg);
+  }
+}
+@keyframes oa-mimic-kick-left {
+  from {
+    transform: translateX(-17px) rotate(-36deg);
+  }
+  to {
+    transform: translateX(-17px) rotate(-6deg);
+  }
+}
+@keyframes oa-mimic-kick-right {
+  from {
+    transform: translateX(17px) rotate(34deg);
+  }
+  to {
+    transform: translateX(17px) rotate(8deg);
+  }
+}
+@keyframes oa-mimic-shin {
+  from {
+    transform: rotate(-20deg);
+  }
+  to {
+    transform: rotate(38deg);
+  }
+}
+@keyframes oa-mimic-out {
+  0% {
+    transform: none;
+  }
+  18% {
+    transform: translateY(10px) scale(1.04, 0.9);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(150px, -210px) rotate(120deg);
+  }
+}
+@keyframes oa-mimic-close {
+  0% {
+    transform: translateY(-40px);
+  }
+  25% {
+    transform: translateY(-92px) rotate(-8deg);
+  }
+  60% {
+    transform: translateY(-84px) rotate(-6deg);
+  }
+  78% {
+    transform: none;
+  }
+  88% {
+    transform: translateY(-9px) rotate(1.5deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes oa-mimic-recoil {
+  0% {
+    transform: scale(1.06, 0.9);
+  }
+  25% {
+    transform: scale(0.94, 1.09);
+  }
+  60% {
+    transform: none;
+  }
+  80% {
+    transform: scale(1.06, 0.93);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes oa-caption {
+  0% {
+    clip-path: polygon(0 0, 0 0, -10% 100%, -10% 100%);
+    animation-timing-function: var(--ease-koma);
+  }
+  12%,
+  88% {
+    clip-path: polygon(0 0, 110% 0, 100% 100%, -10% 100%);
+    animation-timing-function: cubic-bezier(0.7, 0, 0.3, 1);
+  }
+  100% {
+    clip-path: polygon(110% 0, 110% 0, 100% 100%, 100% 100%);
+  }
+}
+
+/* An old screen: a line of light opens and, at the end, closes again. */
+@keyframes oa-switch-on {
+  0% {
+    clip-path: inset(49.9% 40% 49.9% 40%);
+  }
+  2% {
+    clip-path: inset(49.7% 0 49.7% 0);
+  }
+  5%,
+  96% {
+    clip-path: inset(0);
+  }
+  98.5% {
+    clip-path: inset(49.7% 0 49.7% 0);
+  }
+  100% {
+    clip-path: inset(49.9% 50% 49.9% 50%);
+  }
+}
+@keyframes oa-static {
+  0% {
+    transform: none;
+  }
+  30% {
+    transform: translate(-3px, 1px) skewX(1deg);
+  }
+  45% {
+    transform: translate(4px, -1px);
+  }
+  60% {
+    transform: none;
+  }
+  85% {
+    transform: translate(1px, 2px) skewX(-0.8deg);
+  }
+}
+@keyframes oa-settle {
+  from {
+    filter: brightness(2.4);
+    transform: scale(1.03);
+  }
+}
+@keyframes oa-lit {
+  from {
+    filter: brightness(2.6);
   }
 }
 
@@ -741,6 +1880,7 @@
    ========================================================================== */
 
 .oa-nav-page {
+  isolation: isolate;
   /* Opaque, or the old page would show through the new one. */
   background: hsl(var(--background));
   view-transition-name: page;
@@ -821,6 +1961,28 @@
   }
 }
 
+/* --- theme --- */
+
+/* One picture of the whole window: the parts would each turn on their own. */
+[data-nav="theme"] :is(.oa-nav-page, .oa-rail, .oa-nav-mark, .oa-nav-sheet) {
+  view-transition-name: none;
+}
+[data-nav="theme"]::view-transition-old(root) {
+  opacity: 1;
+}
+[data-nav="theme"]::view-transition-new(root) {
+  animation: oa-turn-page 620ms cubic-bezier(0.6, 0, 0.1, 1) both;
+}
+
+@keyframes oa-turn-page {
+  from {
+    clip-path: polygon(0 0, 0 0, -16vh 100%, -16vh 100%);
+  }
+  to {
+    clip-path: polygon(0 0, calc(100% + 16vh) 0, 100% 100%, -16vh 100%);
+  }
+}
+
 /* --- play --- */
 
 [data-nav="play"]::view-transition-old(root),
@@ -888,23 +2050,42 @@
  * removed rather than merely shortened, while colour feedback stays so hover
  * still reads as interactive.
  */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    /* Not `none`: Radix waits for the end of an animation before removing a menu. */
-    animation-duration: 1ms !important;
-    animation-delay: 0ms !important;
-    transition-duration: 1ms !important;
-    transition-delay: 0ms !important;
-  }
+/* Set by `lib/motion.ts` from the Animations setting. */
+:root[data-motion="reduced"] *,
+:root[data-motion="reduced"] *::before,
+:root[data-motion="reduced"] *::after {
+  /* Not `none`: Radix waits for the end of an animation before removing a menu. */
+  animation-duration: 1ms !important;
+  animation-delay: 0ms !important;
+  transition-duration: 1ms !important;
+  transition-delay: 0ms !important;
+}
 
-  .group .oa-zoom {
-    transform: none !important;
-  }
+:root[data-motion="reduced"] .group .oa-zoom {
+  transform: none !important;
+}
 
-  /* A spinner that stops looks like a frozen app. */
-  .animate-spin {
-    animation-duration: 1.5s !important;
-  }
+:root[data-motion="reduced"] .oa-panel {
+  translate: none;
+}
+
+/* Loops would flash at this speed. */
+:root[data-motion="reduced"] .oa-skeleton::after,
+:root[data-motion="reduced"] .oa-logo-plus,
+:root[data-motion="reduced"] .oa-sfx > span,
+:root[data-motion="reduced"] .oa-divergence-meter,
+:root[data-motion="reduced"] .oa-mimic *,
+:root[data-motion="reduced"] [data-alive] > .oa-halftone .oa-halftone-colour {
+  animation: none !important;
+}
+
+/* These would end before anyone could read them. */
+:root[data-motion="reduced"] .oa-divergence,
+:root[data-motion="reduced"] .oa-scene-caption {
+  animation: none !important;
+}
+
+/* A spinner that stops looks like a frozen app. */
+:root[data-motion="reduced"] .animate-spin {
+  animation-duration: 1.5s !important;
 }

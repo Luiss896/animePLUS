@@ -2,6 +2,8 @@ import React, { useContext, useEffect, useMemo } from "react";
 import { flushSync } from "react-dom";
 import { UNSAFE_NavigationContext as NavigationContext } from "react-router-dom";
 
+import { prefersReducedMotion } from "@/renderer/lib/motion";
+
 /** Not in TypeScript 5.3's DOM types; Electron 31 (Chromium 126) has it. */
 type ViewTransitionDocument = Document & {
   startViewTransition: (update: () => void | Promise<void>) => {
@@ -119,14 +121,13 @@ export function PageTransitions({ children }: { children: React.ReactNode }) {
         // Second click of a double click: the page is already on its way.
         if (pendingPath === path) return;
         const run = () => navigator[method](to, state, options);
-        const still =
-          path === currentPath() || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const still = path === currentPath() || prefersReducedMotion();
         if (still || pendingPath !== null) run();
         else animate(() => flushSync(run), path);
       };
 
     const go: Navigator["go"] = (delta) => {
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (prefersReducedMotion()) {
         navigator.go(delta);
         return;
       }

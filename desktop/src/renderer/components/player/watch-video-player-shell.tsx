@@ -2,6 +2,9 @@ import { ArrowLeft, Camera, Loader2, TriangleAlert } from "lucide-react";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 
 import { ProgressLine } from "@/renderer/components/koma/progress-line";
+import { SpeedLines } from "@/renderer/components/koma/speed-lines";
+import { PartyStage } from "@/renderer/components/watch-party/party-stage";
+import { useWatchParty } from "@/renderer/features/watch-party/party-provider";
 import {
   type SubtitlePreferences,
   readSubtitlePreferences,
@@ -102,6 +105,9 @@ interface WatchVideoPlayerShellProps {
   showError: string | null;
   currentEpisode: number;
   videoRef: React.RefObject<HTMLVideoElement>;
+  /** Watch party: false when this is not the episode the room is watching. */
+  isPartyEpisode: boolean;
+  onPartyDrift: (driftMs: number | null) => void;
   subtitleTracks?: PlayerSubtitleTrack[];
   /**
    * True when the current source burns subtitles into the video and therefore
@@ -151,6 +157,8 @@ export function WatchVideoPlayerShell({
   showError,
   currentEpisode,
   videoRef,
+  isPartyEpisode,
+  onPartyDrift,
   subtitleTracks,
   hardcodedSubtitles,
   streamQualities,
@@ -180,7 +188,12 @@ export function WatchVideoPlayerShell({
   const [isShaderSelectOpen, setIsShaderSelectOpen] = useState(false);
   const [isHostSelectOpen, setIsHostSelectOpen] = useState(false);
   const [activeSubtitleLabel, setActiveSubtitleLabel] = useState<string | null>(null);
-  const [shaderPreset, setShaderPreset] = useState<ShaderPresetId>(DEFAULT_SHADER_PRESET_ID);
+  const { session: party, confirmShader } = useWatchParty();
+  const isPartyGuest = party.role === "guest" && isPartyEpisode && party.hostPresent;
+  /** In a watch party the shader is chosen once and carried to the next episodes. */
+  const [shaderPreset, setShaderPreset] = useState<ShaderPresetId>(
+    party.shader ?? DEFAULT_SHADER_PRESET_ID
+  );
   const [shaderStrength, setShaderStrength] = useState(SHADER_STRENGTH.default);
   const shaderHandleRef = useRef<ShaderPipelineHandle | null>(null);
   const [captureMessage, setCaptureMessage] = useState<string | null>(null);
@@ -233,6 +246,17 @@ export function WatchVideoPlayerShell({
     // a stale "active" badge is never shown over a fresh source.
     setShaderStatus({ kind: "idle" });
   }, [streamRevision]);
+
+  const hasPartyShader = party.shader !== null;
+  useEffect(() => {
+    if (hasPartyShader) confirmShader(shaderPreset);
+  }, [hasPartyShader, confirmShader, shaderPreset]);
+
+  /** Nothing left to wait for: the first frame is drawn, or there is no shader to run. */
+  const isShaderReady =
+    shaderPreset === "off" ||
+    shaderStatus.kind === "unsupported" ||
+    (shaderStatus.kind === "active" && shaderStatus.preset === shaderPreset);
 
   useEffect(() => {
     // Figures measured for one preset say nothing about the next.
@@ -390,6 +414,7 @@ export function WatchVideoPlayerShell({
     Boolean(playUrl) &&
     !playbackError &&
     !introSkipped &&
+    !isPartyGuest &&
     playbackSeconds > INTRO_SKIP_VISIBLE_FROM_SECONDS &&
     playbackSeconds < INTRO_SKIP_WINDOW_SECONDS;
 
@@ -427,13 +452,23 @@ export function WatchVideoPlayerShell({
     <div
       ref={shellRef}
       /* `oa-cue-scope` carries the cue custom properties into `video::cue`. */
-      className="oa-cue-scope relative flex flex-1 flex-col min-h-0 h-full w-full bg-black overflow-visible"
+      className={cn(
+        "oa-cue-scope relative flex flex-1 flex-col min-h-0 h-full w-full bg-black overflow-visible",
+        isPartyGuest && "oa-party-guest"
+      )}
       style={cueVariables as React.CSSProperties}
     >
       <div className="absolute inset-0 z-0 flex items-center justify-center min-h-0">
         {loadingEpisode && !playUrl ? (
           <div className="flex flex-col items-center gap-3 text-[#B4BBC1]">
-            <Loader2 className="h-8 w-8 animate-spin" strokeWidth={1.7} />
+            <SpeedLines className="pointer-events-none absolute inset-0 h-full w-full" />
+            <span aria-hidden="true" className="oa-sfx">
+              {"ゴゴゴゴ".split("").map((sound, index) => (
+                <span key={index} style={{ "--oa-i": index } as React.CSSProperties}>
+                  {sound}
+                </span>
+              ))}
+            </span>
             <span>
               {transcodeProgress?.active ? transcodeProgress.message : "Loading stream..."}
             </span>
@@ -705,6 +740,18 @@ export function WatchVideoPlayerShell({
           />
         </div>
       </div>
+
+      <PartyStage
+        videoRef={videoRef}
+        isPartyEpisode={isPartyEpisode}
+        streamKey={`${streamRevision}:${playUrl}`}
+        failed={!loadingEpisode && Boolean(playbackError ?? streamError)}
+        shaderPreset={shaderPreset}
+        onShaderPresetChange={setShaderPreset}
+        isShaderReady={isShaderReady}
+        isUiVisible={isPlayerUiActive}
+        onDrift={onPartyDrift}
+      />
 
       {isComparing ? (
         <div className="absolute bottom-28 left-7 z-20 flex flex-wrap items-center gap-x-5 gap-y-1 bg-black/75 px-4 py-2 text-white">

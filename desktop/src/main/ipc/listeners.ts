@@ -4,6 +4,8 @@ import * as ANILIST_CHANNELS from "./anilist/anilist-channels";
 import { addAniListListeners } from "./anilist/anilist-listeners";
 import * as APP_CHANNELS from "./app/app-channels";
 import { addAppEventListeners } from "./app/app-listeners";
+import * as EASTER_EGGS_CHANNELS from "./easter-eggs/easter-eggs-channels";
+import { addEasterEggsListeners } from "./easter-eggs/easter-eggs-listeners";
 import * as EXTERNAL_CHANNELS from "./external/external-channels";
 import { addExternalEventListeners } from "./external/external-listeners";
 import * as PRIVACY_CHANNELS from "./privacy/privacy-channels";
@@ -27,6 +29,7 @@ export function registerListeners() {
   addRecentlyWatchedListeners();
   addExternalEventListeners();
   addAppEventListeners();
+  addEasterEggsListeners();
   addWatchPartyListeners();
   addWindowEventListeners();
 }
@@ -40,6 +43,7 @@ export function unregisterListeners() {
     ...Object.values(PRIVACY_CHANNELS),
     ...Object.values(RECENTLY_WATCHED_CHANNELS),
     ...Object.values(APP_CHANNELS),
+    ...Object.values(EASTER_EGGS_CHANNELS),
     ...Object.values(THEME_CHANNELS),
     ...Object.values(WATCH_PARTY_CHANNELS),
   ];

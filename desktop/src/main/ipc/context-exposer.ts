@@ -1,5 +1,6 @@
 import { exposeAniListContext } from "./anilist/anilist-context";
 import { exposeAppContext } from "./app/app-context";
+import { exposeEasterEggsContext } from "./easter-eggs/easter-eggs-context";
 import { exposeExternalContext } from "./external/external-context";
 import { exposePrivacyContext } from "./privacy/privacy-context";
 import { exposeRecentlyWatchedContext } from "./recently-watched/recently-watched-context";
@@ -16,6 +17,7 @@ export default function exposeContexts() {
   exposeRecentlyWatchedContext();
   exposeExternalContext();
   exposeAppContext();
+  exposeEasterEggsContext();
   exposeWatchPartyContext();
   exposeWindowControls();
 }

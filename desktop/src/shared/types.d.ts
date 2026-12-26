@@ -1,4 +1,5 @@
 import { AppUpdateCheckResult } from "./app-update-types";
+import type { EasterEgg, EasterEggSounds } from "./easter-eggs";
 import type { SearchFilterDefinition, SearchFilterValues } from "./search-filters";
 import type { StreamProviderName } from "./stream-providers";
 import type { AutoAddResult, UpcomingSeasonsResult } from "./upcoming-seasons-types";
@@ -382,52 +383,27 @@ interface RecentlyWatchedContext {
   remove: (id: string) => Promise<void>;
 }
 
-/** Connection state reported by whichever transport is running. */
-type PartyConnectionState =
-  | "idle"
-  | "listening"
-  | "connecting"
-  | "connected"
-  | "closed"
-  | "error";
-
-interface PartyStatusEvent {
-  state: PartyConnectionState;
-  error?: string;
+/** What the preload forwards from the LAN connection in the main process. */
+export interface WatchPartyListener {
+  onMessage: (message: PartyMessage, from: string) => void;
+  onOnline: (online: boolean) => void;
+  onFailed: (reason: string) => void;
 }
 
-interface PartyHostInfo {
-  port: number;
-  pin: string;
-  addresses: string[];
-}
-
-/**
- * Watch party bridge.
- *
- * `onMessage`/`onStatus` register a single handler rather than returning an
- * unsubscribe function: the preload owns one `ipcRenderer` listener per channel and
- * forwards to the most recently registered callback, which avoids depending on
- * how `contextBridge` proxies functions in both directions.
- */
 interface WatchPartyContext {
-  startHost: (hostName?: string) => Promise<PartyHostInfo>;
+  startHost: () => Promise<{ pin: string; addresses: string[] }>;
   join: (
     address: string,
-    pin: string
+    pin: string,
+    selfId: string
   ) => Promise<{ ok: true } | { ok: false; error: string }>;
-  send: (message: unknown) => Promise<{ ok: boolean; error?: string }>;
+  send: (message: PartyMessage, to?: string) => Promise<void>;
   stop: () => Promise<void>;
-  listAddresses: () => Promise<
-    Array<{ address: string; iface: string; isPrivate: boolean }>
-  >;
+  /** One slot: a new listener replaces the previous one. */
+  setListener: (listener: WatchPartyListener | null) => void;
+  keepAwake: (enabled: boolean) => Promise<void>;
   getDisplayName: () => Promise<string>;
   setDisplayName: (name: string) => Promise<string>;
-  warmInbound: () => Promise<number | null>;
-  stopWarmInbound: () => Promise<void>;
-  onMessage: (cb: (msg: PartyMessage) => void) => void;
-  onStatus: (cb: (status: PartyStatusEvent) => void) => void;
-  clearHandlers: () => void;
 }
 
 interface PrivacyContext {
@@ -456,6 +432,13 @@ interface AppContext {
   openLogsDirectory: () => Promise<void>;
   /** Saves a before/after comparison and returns the folder it was written to. */
   saveShaderCapture: (capture: ShaderCaptureFiles) => Promise<string>;
+}
+
+interface EasterEggsContext {
+  listSounds: (egg: EasterEgg) => Promise<EasterEggSounds>;
+  readSound: (egg: EasterEgg, fileName: string) => Promise<Uint8Array>;
+  /** Opens the folder of the sounds in the system file manager, creating it if needed. */
+  openFolder: () => Promise<void>;
 }
 
 interface WindowControlsContext {
@@ -523,10 +506,7 @@ export interface AniListContext {
   openPinAuthPage: () => Promise<void>;
   submitManualToken: (token: string) => Promise<{ ok: true } | { ok: false; error: string }>;
 
-  getMediaList: (
-    status: AniListMediaListStatus,
-    page?: number
-  ) => Promise<AniListListPageResult>;
+  getMediaList: (status: AniListMediaListStatus, page?: number) => Promise<AniListListPageResult>;
   getFavourites: (page?: number) => Promise<AniListFavouritesPageResult>;
   saveListEntry: (input: AniListSaveListEntryInput) => Promise<AniListListEntry>;
   deleteListEntry: (listEntryId: number) => Promise<void>;
@@ -544,6 +524,7 @@ export interface AniListContext {
 declare global {
   interface Window {
     app: AppContext;
+    easterEggs: EasterEggsContext;
     theme: ThemeContext;
     privacy: PrivacyContext;
     streamProvider: StreamProviderContext;

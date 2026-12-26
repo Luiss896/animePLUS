@@ -28,9 +28,10 @@ Built and maintained by **Luiss896**.
   output: the picture is always drawn on your monitor's own pixels, in the window as in fullscreen,
   so nothing rescales it a second time.
 - **ArtCNN upscaling over WebGPU**, a second engine next to Anime4K: a small neural network trained
-  on anime, in a neutral version and in one that also removes noise and sharpens. ArtCNN Smart also
-  removes compression noise and flicker, and adds an adjustable sharpening that acts on drawn lines
-  and leaves soft backgrounds and motion blur alone.
+  on anime, in a neutral version and in one that also removes noise and sharpens. ArtCNN Smart is
+  a chain of its own: it removes compression noise and flicker, undoes the blur where the drawing is
+  in focus (HurrDeblur), enlarges (AnimeJaNai V3) and finishes the outlines. Its sharpness is
+  adjustable, and soft backgrounds and motion blur are left alone.
 - **Shader comparison.** A before/after divider with zoom up to 8x, an amplified map of what the
   shader changed, and the measured GPU time per frame next to the time available. Any frame can be saved
   as source, before and after pictures in `Pictures/animePLUS`.
@@ -58,22 +59,28 @@ Built and maintained by **Luiss896**.
 
 ## Watch party
 
-Two people can watch the same episode in sync from a room of two. One side hosts, the other joins,
-and the host controls playback.
+Up to eight people can watch the same episode in sync. One of them hosts and is the only one who
+controls playback; the others can ask the host to pause, resume, go back or skip, and the host
+accepts or declines.
 
-- **Two transports.** LAN for machines on the same network (address and 6 digit PIN), or internet
-  with a pair of invite codes exchanged by chat. The internet transport is WebRTC, so no account and
-  no server are involved.
-- **Timeline synchronisation, not video forwarding.** Each peer resolves its own stream and the
-  peers exchange only what is being watched: episode, pause, seek. Drift is corrected gradually
-  (playback rate nudges under 1.5 seconds, a seek above it), and video never has to pass through the
-  connection.
-- **Episode handoff.** When the host changes episode, the guest follows automatically and loads its
-  own copy of the stream.
-- **Honest connection state.** A slow handshake is reported as waiting, not as an error. A red error
-  is reserved for a connection that genuinely failed.
+- **A code you can read out loud.** The host opens a room and gets 8 digits; whoever types them is
+  in. On the same network an address and a 6 digit PIN do the same without leaving it.
+- **No account and no server of ours.** Internet rooms pass their messages through three free public
+  MQTT servers at once (EMQX, HiveMQ, Eclipse), so a room survives as long as one of them works. The
+  messages are encrypted with the room code. Whoever runs those servers can still see the IP
+  addresses that connect, and 8 digits do not stop somebody determined to guess them.
+- **Everybody starts together.** Each person picks a shader, once per room, and the episode starts
+  when all of them have loaded. The host can start without waiting; latecomers join at the right
+  point.
+- **Timeline synchronisation, not video forwarding.** Each person loads their own stream, and only
+  the episode, the position and the speed travel. Positions are measured on the host's clock, so
+  computers with different times still agree. Small differences are absorbed by a slight change of
+  speed, larger ones by a jump.
+- **It reconnects by itself.** If the host disappears, the guests get their controls back until the
+  host returns.
 
-Rooms are limited to two peers by design.
+Everybody in a room needs a version of the app with the same party protocol; older versions, which
+used invite codes, cannot join.
 
 ## Stream sources
 

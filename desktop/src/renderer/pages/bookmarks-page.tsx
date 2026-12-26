@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useAniListConnectDialog } from "@/renderer/components/anilist-connect-dialog";
@@ -8,6 +8,7 @@ import {
   ShowGrid,
   type ShowCardItem,
 } from "@/renderer/components/show-grid";
+import { EmptyState } from "@/renderer/components/koma/empty-state";
 import { PAGE_CLASS, PageHeader } from "@/renderer/components/page-header";
 import { Button } from "@/renderer/components/ui/button";
 import { Skeleton } from "@/renderer/components/ui/skeleton";
@@ -97,27 +98,34 @@ export function BookmarksPage() {
   const [error, setError] = useState<string | null>(null);
   const [navigatingId, setNavigatingId] = useState<number | null>(null);
 
+  /** The tab asked for last: a slower answer for another one must not replace it. */
+  const latestTabRef = useRef<BookmarksTab | null>(null);
+
   const loadTab = useCallback(
     async (tab: BookmarksTab) => {
       if (!anilistStatus.connected) return;
+      latestTabRef.current = tab;
       setLoading(true);
       setError(null);
       try {
         if (tab === "likes") {
           const result = await window.anilist.getFavourites();
+          if (latestTabRef.current !== tab) return;
           setFavourites(result.media);
           setEntries([]);
         } else {
           const result = await window.anilist.getMediaList(TAB_STATUS[tab]);
+          if (latestTabRef.current !== tab) return;
           setEntries(result.entries);
           setFavourites([]);
         }
       } catch (e) {
+        if (latestTabRef.current !== tab) return;
         setError(e instanceof Error ? e.message : "Failed to load bookmarks.");
         setEntries([]);
         setFavourites([]);
       } finally {
-        setLoading(false);
+        if (latestTabRef.current === tab) setLoading(false);
       }
     },
     [anilistStatus.connected]
@@ -224,11 +232,11 @@ export function BookmarksPage() {
           {loading ? (
             <BookmarksGridSkeleton />
           ) : isEmpty ? (
-            <p className="text-muted-foreground">
+            <EmptyState>
               {activeTab === "likes"
                 ? "No liked anime yet. Favourite shows from their details page."
                 : `No anime in ${activeTab === "watching" ? "your watching list" : activeTab === "planning" ? "your planning list" : "your completed list"}.`}
-            </p>
+            </EmptyState>
           ) : (
             <ShowGrid items={activeItems} />
           )}

@@ -17,16 +17,18 @@ type NavItem = {
   title: string;
   href: string;
   icon: LucideIcon;
+  /** How the icon answers to the pointer; see `.oa-icon-*` in the stylesheet. */
+  motion: string;
 };
 
 const navbarItems: NavItem[] = [
-  { title: "Home", href: "/", icon: Home },
-  { title: "Search", href: "/search", icon: Search },
-  { title: "Bookmarks", href: "/bookmarks", icon: Bookmark },
-  { title: "History", href: "/history", icon: History },
-  { title: "Following", href: "/following", icon: CalendarClock },
-  { title: "Watch party", href: "/party", icon: Users },
-  { title: "Settings", href: "/settings", icon: Settings },
+  { title: "Home", href: "/", icon: Home, motion: "hop" },
+  { title: "Search", href: "/search", icon: Search, motion: "look" },
+  { title: "Bookmarks", href: "/bookmarks", icon: Bookmark, motion: "drop" },
+  { title: "History", href: "/history", icon: History, motion: "rewind" },
+  { title: "Following", href: "/following", icon: CalendarClock, motion: "flip" },
+  { title: "Watch party", href: "/party", icon: Users, motion: "nod" },
+  { title: "Settings", href: "/settings", icon: Settings, motion: "turn" },
 ];
 
 /**
@@ -64,7 +66,10 @@ export function NavMain() {
             ) : (
               <span aria-hidden="true" className="oa-mark oa-rail-hint absolute left-2.5 top-3" />
             )}
-            <item.icon className="oa-rail-icon h-5 w-5 shrink-0" strokeWidth={1.7} />
+            <item.icon
+              className={cn("oa-rail-icon h-5 w-5 shrink-0", `oa-icon-${item.motion}`)}
+              strokeWidth={1.7}
+            />
             <span className="oa-rail-label">{item.title}</span>
           </Link>
         );

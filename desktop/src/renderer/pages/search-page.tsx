@@ -2,6 +2,7 @@ import { Search } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
+import { EmptyState } from "@/renderer/components/koma/empty-state";
 import { PAGE_CLASS } from "@/renderer/components/page-header";
 import { COVER_ASPECT_CLASS, SHOW_GRID_CLASS, ShowGrid } from "@/renderer/components/show-grid";
 import { Button } from "@/renderer/components/ui/button";
@@ -214,9 +215,7 @@ export function SearchPage() {
         />
       )}
 
-      {!loading && !error && results.length === 0 && (
-        <p className="text-muted-foreground">No results found.</p>
-      )}
+      {!loading && !error && results.length === 0 && <EmptyState>No results found.</EmptyState>}
     </div>
   );
 }

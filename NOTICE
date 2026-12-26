@@ -63,9 +63,14 @@ by its own license. Notable ones:
 
 - Anime4K / anime4k-webgpu — MIT
 - ArtCNN (network weights) — MIT, Copyright (c) 2024 João Chrisóstomo
+- AnimeJaNai V3 (network weights, by the-database) — CC BY-NC-SA 4.0:
+  no commercial use. https://github.com/the-database/mpv-AnimeJaNai
+- HurrDeblur (network weights, by Zarxrax) — WTFPL
+- GLSL versions both were converted from — hooke007/mpv_PlayKit
 - @videojs/react, @videojs/core — Apache-2.0
 - React, React DOM — MIT
-- Shippori Antique, Zen Kaku Gothic New (fonts) — SIL Open Font License 1.1
+- Shippori Antique, Zen Kaku Gothic New, Reggae One, Nixie One (fonts) —
+  SIL Open Font License 1.1
 - Electron — MIT
 - FFmpeg (bundled binary) — LGPL/GPL, see https://ffmpeg.org/legal.html
 

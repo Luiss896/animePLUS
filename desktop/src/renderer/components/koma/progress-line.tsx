@@ -7,7 +7,7 @@ export function ProgressLine({ value, className }: { value: number; className?: 
   const percent = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0)) * 100;
   return (
     <span aria-hidden="true" className={cn("block h-[3px] w-full bg-border", className)}>
-      <span className="block h-full bg-accent-glow" style={{ width: `${percent}%` }} />
+      <span className="oa-fill block h-full bg-accent-glow" style={{ width: `${percent}%` }} />
     </span>
   );
 }

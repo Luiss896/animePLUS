@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useState } from "react";
 
 import { AniListConnectDialog } from "@/renderer/components/anilist-connect-dialog";
 import { PAGE_CLASS, PageHeader } from "@/renderer/components/page-header";
+import { MotionPicker } from "@/renderer/components/motion-picker";
+import { SecretSounds } from "@/renderer/components/secret-sounds";
 import { ThemePicker } from "@/renderer/components/theme-picker";
 import { Button } from "@/renderer/components/ui/button";
 import {
@@ -306,6 +308,18 @@ export function SettingsPage() {
       <SettingsSection title="Appearance">
         <SettingsRow title="Theme" description="Night, day, or whatever your system uses.">
           <ThemePicker />
+        </SettingsRow>
+        <SettingsRow
+          title="Animations"
+          description="System follows the animation effects setting of your computer."
+        >
+          <MotionPicker />
+        </SettingsRow>
+        <SettingsRow
+          title="Secrets"
+          description="Volume of the scenes hidden in the app. Add your own songs and lines to the folder."
+        >
+          <SecretSounds />
         </SettingsRow>
       </SettingsSection>
 

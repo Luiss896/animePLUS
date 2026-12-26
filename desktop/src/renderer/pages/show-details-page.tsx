@@ -3,7 +3,9 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { AniListListControls } from "@/renderer/components/anilist-list-controls";
+import { useShowGreeting } from "@/renderer/components/easter-eggs/easter-eggs";
 import { EpisodeGrid } from "@/renderer/components/episode-grid";
+import { HalftoneImage } from "@/renderer/components/koma/halftone-image";
 import { PAGE_CLASS } from "@/renderer/components/page-header";
 import { Button } from "@/renderer/components/ui/button";
 import { Input } from "@/renderer/components/ui/input";
@@ -143,6 +145,8 @@ export function ShowDetailsPage() {
     showIdCandidates(id, anime?.providerId, details?.providerId, anilistMediaId)
   );
 
+  useShowGreeting(details?.title.english ?? details?.title.romaji);
+
   useEffect(() => {
     const nextSubEpisodes =
       episodesByMode.sub.status === "loaded" ? episodesByMode.sub.episodes : [];
@@ -197,6 +201,7 @@ export function ShowDetailsPage() {
       activeMode,
       id,
       anime?.providerId,
+      detailsProvider,
     ]
   );
 
@@ -290,7 +295,12 @@ export function ShowDetailsPage() {
   const description = stripAniListDescription(details?.description);
 
   return (
-    <div className={cn(PAGE_CLASS, "gap-4")}>
+    <div className={cn(PAGE_CLASS, "relative gap-4")}>
+      {details?.bannerImage ? (
+        <div aria-hidden="true" className="oa-backdrop">
+          <HalftoneImage src={details.bannerImage} />
+        </div>
+      ) : null}
       <BackButton onBack={goBack} />
 
       <section
@@ -300,16 +310,22 @@ export function ShowDetailsPage() {
         )}
       >
         {coverImage ? (
-          <img
-            src={coverImage}
-            draggable={false}
-            alt=""
-            className="aspect-[270/382] w-full object-cover"
-          />
+          <div className="group">
+            <div className="oa-tilt relative overflow-hidden">
+              <img
+                src={coverImage}
+                draggable={false}
+                alt=""
+                className="aspect-[270/382] w-full object-cover"
+              />
+            </div>
+          </div>
         ) : null}
 
         <div className="flex min-w-0 flex-col gap-[18px]">
-          <h1 className="font-display text-[42px] leading-[1.12] xl:text-[50px]">{displayName}</h1>
+          <h1 className="oa-heading font-display text-[42px] leading-[1.12] xl:text-[50px]">
+            {displayName}
+          </h1>
 
           <div className="flex flex-wrap gap-x-[26px] gap-y-1 text-muted-foreground">
             {detailMeta.map((entry) => (

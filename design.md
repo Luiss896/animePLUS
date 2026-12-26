@@ -175,12 +175,52 @@ scrive il tipo in `data-nav` su `<html>`:
 - `play`: il player cresce dalla miniatura premuta. L'elemento premuto deve stare in un
   `data-play-scope` che contiene l'immagine con `data-play-origin`;
 - `close`: il player viene tagliato via verso destra.
+- `theme`: notte e giorno si danno il cambio come una pagina girata (`theme-helper.ts`).
 
-### 7.4 Regole
+### 7.4 La pagina viva
+
+Tutto in `components/koma/`. Fuori dal player, dove serve solo a caricare, niente si muove sopra il video.
+
+| Pezzo | Cosa fa |
+|---|---|
+| `Intro` | la pagina si apre in due, una volta per avvio |
+| `InkField` | punti di retino sotto il puntatore, anello a ogni clic, un'onda lenta ogni tanto |
+| `PointerLife` | inclina le copertine (`.oa-tilt`), sposta le vignette, linee d'impatto alla pressione |
+| `Reveal` | le sezioni entrano quando si scorre |
+| `InkImage` | le immagini arrivano in grigio e prendono colore |
+| `SpeedLines` | linee di concentrazione mentre lo streaming carica |
+| `ContinuePanels` | una vignetta alla volta prende vita a colori |
+| `EmptyState` | da usare per ogni pagina vuota: dentro c'è un baule, `MimicChest` |
+
+I disegni su canvas si fermano quando non c'è nulla da mostrare e non partono se le animazioni sono spente.
+
+### 7.5 Easter egg
+
+In `components/easter-eggs/`. Le parole si digitano ovunque fuori dal player; la scena parte anche la
+prima volta, per ogni avvio, che si apre la pagina della serie.
+
+| Serie | Parole | Scena |
+|---|---|---|
+| Frieren | `frieren` | campo di fiori |
+| Steins;Gate | `el psy kongroo`, `steinsgate`, `steins;gate`, `1.048596` | misuratore di divergenza |
+| Darling in the Franxx | `002`, `zero two`, `darling` | due uccelli, accento rosso finché non si riscrive |
+
+Disegni originali: non aggiungere immagini, loghi o audio delle serie. Le scene non bloccano i clic.
+
+Audio (`easter-egg-sound.ts`): la musica dura quanto la scena (`SCENE_TIMES`), la battuta è estratta a
+sorte come da un mazzo: stessa probabilità, nessuna si ripete prima delle altre. Una battuta lunga allunga la scena. Nel repository ci sono solo musiche originali suonate dal browser
+(`scene-music.ts`). Canzoni e voci scelte dalla persona stanno in `desktop/easter-eggs/<serie>/` quando
+si avvia la build da `desktop/out`, altrimenti in `%APPDATA%/<app>/easter-eggs/<serie>/`:
+`song.mp3` (o `song 1m29.mp3` per partire da 1:29) è la musica, ogni altro file è una battuta e il suo nome
+è il testo mostrato. **Non committare mai quei file**: sono opere protette.
+
+### 7.6 Regole
 
 - Hover sotto i 300ms, cambi di pagina sotto i 500ms.
 - Animare `transform`, `opacity` e `clip-path`, non proprietà che spostano il resto.
-- `prefers-reduced-motion` toglie i movimenti e lascia i cambi di colore.
+- Opzioni > Animations (`lib/motion.ts`): On (predefinito), System, Off. Decide `data-motion` su `<html>`,
+  che toglie i movimenti e lascia i cambi di colore. Nel codice usare `prefersReducedMotion()` o
+  `useReducedMotion()`, mai la media query: Windows la attiva a chiunque spenga gli effetti del desktop.
 
 ---
 
@@ -227,10 +267,15 @@ modificare** — ci sono state regressioni qui.
   non lo shader. Gli shader lavorano sempre a 2x.
 - Contestualizzato in `renderer/lib/anime4k-webgpu-renderer.ts`; il ciclo di rendering è in
   `renderer/lib/shader-render-loop.ts`.
-- Preset ArtCNN: `artcnn` (neutro), `artcnn-sharp` e `artcnn-smart`: prima
-  `clean-source.ts` (toglie rumore, sfarfallio e sbavature di colore della compressione), poi la
-  rete, poi `adaptive-sharpen.ts` (rende più nitidi i tratti, scurisce e assottiglia i contorni disegnati, e non tocca le zone sfocate o dipinte). Sono in `renderer/lib/artcnn/`. I pesi si
-  rigenerano dal modello ONNX con `scripts/convert-artcnn.py`.
+- Preset ArtCNN in `renderer/lib/artcnn/`: `artcnn` (neutro) e `artcnn-sharp` usano
+  solo la rete ArtCNN. `artcnn-smart` è una catena a parte: `clean-source.ts` (toglie
+  rumore, sfarfallio e sbavature di colore della compressione), HurrDeblur (toglie la
+  sfocatura) tenuto da `focus-blend.ts` solo dove il disegno è a fuoco, AnimeJaNai V3
+  (ingrandisce), `adaptive-sharpen.ts` (rifinisce i contorni disegnati). Le linee già
+  spesse e gli incroci non vengono scuriti, per non perdere il colore. Le due reti
+  passano da `compact-pass.ts`. AnimeJaNai è CC BY-NC-SA: niente uso commerciale.
+- I pesi di ArtCNN si rigenerano con `scripts/convert-artcnn.py`, quelli delle altre
+  due reti con `scripts/convert-compact.py`.
 - Il confronto prima/dopo è disegnato nell'ultimo pass, non con due elementi sovrapposti:
   così le due metà mostrano sempre lo stesso fotogramma.
 - "Save frame" scrive sorgente, prima, dopo e impostazioni in `Immagini/animePLUS`.

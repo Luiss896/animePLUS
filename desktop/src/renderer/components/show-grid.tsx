@@ -2,6 +2,7 @@ import { Check, ImageOff } from "lucide-react";
 import React, { useState } from "react";
 
 import { HoverOverlay } from "@/renderer/components/koma/hover-overlay";
+import { InkImage } from "@/renderer/components/koma/ink-image";
 import { ProgressLine } from "@/renderer/components/koma/progress-line";
 import { cn } from "@/renderer/lib/utils";
 
@@ -55,20 +56,16 @@ export function ShowCard({
     >
       <span
         data-play-origin
-        className={cn("relative block w-full overflow-hidden bg-muted", COVER_ASPECT_CLASS)}
+        className={cn("oa-tilt relative block w-full overflow-hidden bg-muted", COVER_ASPECT_CLASS)}
       >
         {showFallback ? (
           <span className="flex h-full w-full items-center justify-center text-muted-foreground">
             <ImageOff className="h-6 w-6" aria-hidden="true" />
           </span>
         ) : (
-          <img
+          <InkImage
             src={item.coverUrl ?? undefined}
-            alt=""
-            loading="lazy"
-            decoding="async"
             className="oa-zoom h-full w-full object-cover"
-            draggable={false}
             onError={() => setFailed(true)}
           />
         )}
@@ -105,7 +102,7 @@ type ShowGridProps = {
 
 export function ShowGrid({ items, className }: ShowGridProps) {
   return (
-    <div className={cn(SHOW_GRID_CLASS, className)}>
+    <div className={cn(SHOW_GRID_CLASS, "oa-deal", className)}>
       {items.map((item) => (
         <ShowCard key={item.id} layout="grid" item={item} />
       ))}

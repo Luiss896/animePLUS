@@ -13,7 +13,9 @@ export function HalftoneImage({ src, className }: { src: string; className?: str
       <span className="oa-halftone-ink block">
         <img src={src} alt="" draggable={false} className={imageClass} />
       </span>
-      <img src={src} alt="" draggable={false} className={cn(imageClass, "oa-halftone-colour")} />
+      <span className="oa-halftone-colour absolute inset-0 block overflow-hidden">
+        <img src={src} alt="" draggable={false} className={imageClass} />
+      </span>
     </span>
   );
 }

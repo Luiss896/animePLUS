@@ -13,7 +13,7 @@ interface SectionHeadingProps {
 export function SectionHeading({ title, meta, className }: SectionHeadingProps) {
   return (
     <div className={cn("flex items-baseline justify-between gap-3", className)}>
-      <h2 className="font-display text-2xl leading-tight">{title}</h2>
+      <h2 className="oa-heading font-display text-2xl leading-tight">{title}</h2>
       {meta ? <div className="text-sm text-muted-foreground">{meta}</div> : null}
     </div>
   );

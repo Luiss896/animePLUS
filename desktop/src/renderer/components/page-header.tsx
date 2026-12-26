@@ -22,7 +22,7 @@ export function PageHeader({ title, description, action, className }: PageHeader
   return (
     <div className={cn("flex flex-wrap items-end justify-between gap-x-10 gap-y-4", className)}>
       <div className="flex min-w-0 flex-col gap-1.5">
-        <h1 className="font-display text-[42px] leading-[1.15]">{title}</h1>
+        <h1 className="oa-heading font-display text-[42px] leading-[1.15]">{title}</h1>
         {description ? <p className="max-w-2xl text-muted-foreground">{description}</p> : null}
       </div>
       {action ? <div className="flex shrink-0 items-center gap-2">{action}</div> : null}

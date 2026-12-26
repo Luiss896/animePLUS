@@ -1,8 +1,8 @@
 import { Play, X } from "lucide-react";
-import React from "react";
+import React, { useEffect, useState } from "react";
 
-import { HoverOverlay } from "@/renderer/components/koma/hover-overlay";
 import { HalftoneImage } from "@/renderer/components/koma/halftone-image";
+import { HoverOverlay } from "@/renderer/components/koma/hover-overlay";
 import { ProgressLine } from "@/renderer/components/koma/progress-line";
 import { Button } from "@/renderer/components/ui/button";
 import { formatDurationMs } from "@/renderer/lib/format-duration";
@@ -103,9 +103,22 @@ interface ContinuePanelsProps {
   onRemove: (entry: HistoryEntry) => void;
 }
 
-/** Opening of the home page: what you were watching, drawn as a manga page. */
+/** Time each panel spends in colour; the same as `oa-come-alive` in the stylesheet. */
+const ALIVE_MS = 7000;
+
+/**
+ * Opening of the home page: what to watch next, drawn as a manga page. One panel
+ * at a time takes its colours, then hands over to the next.
+ */
 export function ContinuePanels({ entries, onResume, onOpenShow, onRemove }: ContinuePanelsProps) {
   const shown = entries.slice(0, 3);
+  const [aliveIndex, setAliveIndex] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => setAliveIndex((index) => index + 1), ALIVE_MS);
+    return () => clearInterval(timer);
+  }, []);
+
   if (shown.length === 0) return null;
 
   const [main] = shown;
@@ -117,10 +130,10 @@ export function ContinuePanels({ entries, onResume, onOpenShow, onRemove }: Cont
       data-play-scope
       aria-label="Continue watching"
       data-home-row="continue"
-      className="grid h-[440px] grid-cols-[minmax(250px,330px)_minmax(0,1fr)] gap-[22px]"
+      className="oa-parallax grid h-[440px] grid-cols-[minmax(250px,330px)_minmax(0,1fr)] gap-[22px]"
     >
       <div className="flex flex-col justify-center gap-[18px]">
-        <h1 className="font-display text-[46px] leading-[1.12]">
+        <h1 className="oa-heading font-display text-[46px] leading-[1.12]">
           <button
             type="button"
             onClick={() => onOpenShow(main)}
@@ -145,7 +158,7 @@ export function ContinuePanels({ entries, onResume, onOpenShow, onRemove }: Cont
         <div className="flex items-center gap-3 pl-1 pt-2">
           <Button type="button" size="lg" onClick={() => onResume(main)}>
             <Play className="!size-3.5 fill-current" aria-hidden="true" />
-            Resume
+            {main.currentDurationMs > 0 ? "Resume" : "Play"}
           </Button>
           <Button
             type="button"
@@ -172,14 +185,18 @@ export function ContinuePanels({ entries, onResume, onOpenShow, onRemove }: Cont
               data-play-origin
               // Not quite opaque so that Chromium clips the panel as one picture. Clipped
               // layer by layer, the paper shows as a hairline around the caption.
-              className="group/koma absolute bg-paper opacity-[0.999]"
-              style={{
-                left: `${shape.left}%`,
-                top: `${shape.top}%`,
-                width: `${shape.width}%`,
-                height: `${shape.height}%`,
-                clipPath: `polygon(${shape.outline})`,
-              }}
+              data-alive={aliveIndex % shown.length === index || undefined}
+              className="oa-panel group/koma absolute bg-paper opacity-[0.999]"
+              style={
+                {
+                  "--oa-i": index,
+                  left: `${shape.left}%`,
+                  top: `${shape.top}%`,
+                  width: `${shape.width}%`,
+                  height: `${shape.height}%`,
+                  clipPath: `polygon(${shape.outline})`,
+                } as React.CSSProperties
+              }
             >
               {entry.episode.thumbnail ? <HalftoneImage src={entry.episode.thumbnail} /> : null}
               <HoverOverlay action="play" plain />
@@ -202,7 +219,10 @@ export function ContinuePanels({ entries, onResume, onOpenShow, onRemove }: Cont
                       {label}
                     </strong>
                     <span className="pb-1 text-[13px] tabular-nums text-muted-foreground">
-                      Ep. {entry.episode.index}, {formatDurationMs(entry.currentDurationMs)}
+                      Ep. {entry.episode.index}
+                      {entry.currentDurationMs > 0
+                        ? `, ${formatDurationMs(entry.currentDurationMs)}`
+                        : null}
                     </span>
                     <ProgressLine value={entryProgress(entry)} />
                   </div>

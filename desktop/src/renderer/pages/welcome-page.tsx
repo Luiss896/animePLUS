@@ -5,20 +5,22 @@ import { Link, useNavigate } from "react-router-dom";
 import { ContinuePanels, historyEntryLabel } from "@/renderer/components/continue-panels";
 import { EpisodeCard } from "@/renderer/components/episode-card";
 import { HorizontalCarousel } from "@/renderer/components/horizontal-carousel";
-import { HoverOverlay } from "@/renderer/components/koma/hover-overlay";
 import { HalftoneImage } from "@/renderer/components/koma/halftone-image";
+import { HoverOverlay } from "@/renderer/components/koma/hover-overlay";
+import { InkImage } from "@/renderer/components/koma/ink-image";
+import { Reveal } from "@/renderer/components/koma/reveal";
 import { PAGE_CLASS } from "@/renderer/components/page-header";
 import { SectionHeading } from "@/renderer/components/section-heading";
 import { COVER_ASPECT_CLASS } from "@/renderer/components/show-grid";
 import { Button } from "@/renderer/components/ui/button";
 import { Skeleton } from "@/renderer/components/ui/skeleton";
+import { useContinueWatching } from "@/renderer/hooks/use-continue-watching";
 import { useNextAiring } from "@/renderer/hooks/use-next-airing";
 import { useOpenAniListShow } from "@/renderer/hooks/use-open-anilist-show";
 import { usePopularSeason } from "@/renderer/hooks/use-popular-season";
 import { useResumeHistoryEntry } from "@/renderer/hooks/use-resume-history-entry";
 import { showIdCandidates, useWatchedEpisodes } from "@/renderer/hooks/use-watched-episodes";
 import { useWelcomeRecentlyUploaded } from "@/renderer/hooks/use-welcome-recent-uploads";
-import { useWelcomeRecentlyWatched } from "@/renderer/hooks/use-welcome-recently-watched";
 import {
   anilistCoverUrl,
   anilistMediaTitle,
@@ -61,7 +63,9 @@ function SeasonPanel({ show, onFind }: { show: AniListShowDetails; onFind: (t: s
       className="grid h-[440px] grid-cols-[minmax(250px,330px)_minmax(0,1fr)] gap-[22px]"
     >
       <div className="flex flex-col justify-center gap-[18px]">
-        <h1 className="line-clamp-3 pb-1.5 font-display text-[46px] leading-[1.12]">{title}</h1>
+        <h1 className="oa-heading line-clamp-3 pb-1.5 font-display text-[46px] leading-[1.12]">
+          {title}
+        </h1>
         {description ? <p className="line-clamp-4 text-muted-foreground">{description}</p> : null}
         <div className="pl-1 pt-2">
           <Button type="button" size="lg" onClick={() => onFind(title)}>
@@ -71,6 +75,7 @@ function SeasonPanel({ show, onFind }: { show: AniListShowDetails; onFind: (t: s
         </div>
       </div>
       <div
+        data-alive
         className="group/koma relative bg-paper"
         style={{ clipPath: "polygon(8% 0, 100% 0, 100% 100%, 0 100%)" }}
       >
@@ -101,16 +106,12 @@ function NextAiringItem({
     <button
       type="button"
       onClick={() => onOpen(show.mediaId, show.title)}
+      data-carousel-item
       className="group flex min-w-0 gap-4 rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background"
     >
       <span className="relative block h-[110px] w-[72px] shrink-0 overflow-hidden bg-muted">
         {show.coverImage ? (
-          <img
-            src={show.coverImage}
-            alt=""
-            draggable={false}
-            className="oa-zoom h-full w-full object-cover"
-          />
+          <InkImage src={show.coverImage} className="oa-zoom h-full w-full object-cover" />
         ) : null}
         <HoverOverlay action="open" compact />
       </span>
@@ -142,8 +143,7 @@ export function WelcomePage() {
   const navigate = useNavigate();
   const { resumeHistoryEntry, disabledProviderDialog } = useResumeHistoryEntry();
   const { recentUploads, recentUploadsLoading } = useWelcomeRecentlyUploaded(RECENT_PAGE_SIZE);
-  const { recentlyWatched, recentlyWatchedLoading, removeRecentlyWatched } =
-    useWelcomeRecentlyWatched();
+  const continueWatching = useContinueWatching();
   const { watchedFor } = useWatchedEpisodes();
   const popular = usePopularSeason();
   const nextAiring = useNextAiring(NEXT_AIRING_COUNT);
@@ -194,28 +194,28 @@ export function WelcomePage() {
     [navigate]
   );
 
-  const olderEntries = recentlyWatched.slice(PANEL_COUNT);
-  const hasHistory = recentlyWatched.length > 0;
+  const olderEntries = continueWatching.entries.slice(PANEL_COUNT);
+  const hasHistory = continueWatching.entries.length > 0;
 
   return (
     <div className={cn(PAGE_CLASS, "gap-[60px]")}>
       {disabledProviderDialog}
 
-      {recentlyWatchedLoading ? (
+      {continueWatching.loading ? (
         <Skeleton className="h-[440px] w-full" aria-label="Loading" />
       ) : hasHistory ? (
         <ContinuePanels
-          entries={recentlyWatched.slice(0, PANEL_COUNT)}
+          entries={continueWatching.entries.slice(0, PANEL_COUNT)}
           onResume={resumeHistoryEntry}
           onOpenShow={openShowPage}
-          onRemove={(entry) => void removeRecentlyWatched(entry.id)}
+          onRemove={continueWatching.remove}
         />
       ) : popular.shows.length > 0 ? (
         <SeasonPanel show={popular.shows[0]} onFind={findInApp} />
       ) : null}
 
       {olderEntries.length > 0 ? (
-        <section className="flex flex-col gap-[22px]">
+        <Reveal className="flex flex-col gap-[22px]">
           <SectionHeading title="Continue watching" />
           <HorizontalCarousel pageSize={3}>
             {olderEntries.map((entry) => {
@@ -231,9 +231,8 @@ export function WelcomePage() {
                   episodeIndex={entry.episode.index}
                   title={label}
                   /*
-                   * An entry reaches this row only while it is the show's latest
-                   * episode, so "watched" here means finished with no later one
-                   * opened yet.
+                   * A finished episode gives way to the next one, so "watched" only
+                   * shows up here when the source could not say which that is.
                    */
                   watched={watched?.has(entry.episode.index) ?? false}
                   onTitleClick={() => openShowPage(entry)}
@@ -241,16 +240,16 @@ export function WelcomePage() {
                   onClick={() => resumeHistoryEntry(entry)}
                   totalDurationMs={entry.totalDurationMs}
                   currentDurationMs={entry.currentDurationMs}
-                  onRemove={() => void removeRecentlyWatched(entry.id)}
+                  onRemove={() => continueWatching.remove(entry)}
                   removeLabel={`Remove ${label} from Continue watching`}
                 />
               );
             })}
           </HorizontalCarousel>
-        </section>
+        </Reveal>
       ) : null}
 
-      <section className="flex flex-col gap-[22px]" data-home-row="recent">
+      <Reveal className="flex flex-col gap-[22px]" data-home-row="recent">
         <SectionHeading title="Recently uploaded" />
         {recentUploadsLoading ? (
           <CoverRowSkeleton label="Loading recently uploaded" />
@@ -278,10 +277,10 @@ export function WelcomePage() {
         ) : (
           <p className="text-muted-foreground">No recent anime found.</p>
         )}
-      </section>
+      </Reveal>
 
       {nextAiring.length > 0 ? (
-        <section className="flex flex-col gap-[22px]">
+        <Reveal className="flex flex-col gap-[22px]">
           <SectionHeading
             title="Coming up on your list"
             meta={
@@ -300,10 +299,10 @@ export function WelcomePage() {
               <NextAiringItem key={show.mediaId} show={show} onOpen={openShow} />
             ))}
           </div>
-        </section>
+        </Reveal>
       ) : null}
 
-      <section className="flex flex-col gap-[22px]">
+      <Reveal className="flex flex-col gap-[22px]">
         <SectionHeading title="Popular this season" />
         {popular.loading ? (
           <CoverRowSkeleton label="Loading popular shows" />
@@ -330,7 +329,7 @@ export function WelcomePage() {
             })}
           />
         )}
-      </section>
+      </Reveal>
     </div>
   );
 }
